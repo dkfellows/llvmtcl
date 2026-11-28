@@ -16,7 +16,12 @@ jobs:
         timeout-minutes: 5
       - name: Configure
         run: |
+          echo $(which tclConfig.sh)
+          echo $(which llvm-config)
           ./configure --with-tcl=$PATH_TO_TCL --with-llvm-config=$PATH_TO_LLVM
+        env:
+          PATH_TO_TCL: abc
+          PATH_TO_LLVM: bcd
       - name: Build
         run: make
       - name: Test
