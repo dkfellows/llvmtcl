@@ -1,0 +1,23 @@
+name: Build and Test
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-slim
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+      - name: Install Dependencies
+        uses: UomResearchIT/actions/apt-get-install@v1.2.7
+        with:
+          packages: tcl llvm
+        timeout-minutes: 5
+      - name: Configure
+        run: |
+          ./configure --with-tcl=$PATH_TO_TCL --with-llvm-config=$PATH_TO_LLVM
+      - name: Build
+        run: make
+      - name: Test
+        run: make test
