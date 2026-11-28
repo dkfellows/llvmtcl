@@ -12,16 +12,15 @@ jobs:
       - name: Install Dependencies
         uses: UomResearchIT/actions/apt-get-install@v1.2.7
         with:
-          packages: tcl llvm
+          packages: tcl-dev llvm
         timeout-minutes: 5
       - name: Configure
         run: |
           echo $(which tclConfig.sh)
-          echo $(which llvm-config)
           ./configure --with-tcl=$PATH_TO_TCL --with-llvm-config=$PATH_TO_LLVM
         env:
           PATH_TO_TCL: abc
-          PATH_TO_LLVM: bcd
+          PATH_TO_LLVM: /usr/bin/llvm-config
       - name: Build
         run: make
       - name: Test
