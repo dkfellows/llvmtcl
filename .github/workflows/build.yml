@@ -2,6 +2,9 @@ name: Build and Test
 on: push
 permissions:
   contents: read
+env:
+  USE_TCL_VERSION: 8.6
+  USE_LLVM_VERSION: 18
 jobs:
   build:
     runs-on: ubuntu-slim
@@ -12,15 +15,14 @@ jobs:
       - name: Install Dependencies
         uses: UomResearchIT/actions/apt-get-install@v1.2.7
         with:
-          packages: tcl-dev llvm
+          packages: tcl${{ env.USE_TCL_VERSION }}-dev llvm-${{ env.USE_LLVM_VERSION }}-dev
         timeout-minutes: 5
       - name: Configure
         run: |
-          echo $(which tclConfig.sh)
           ./configure --with-tcl=$PATH_TO_TCL --with-llvm-config=$PATH_TO_LLVM
         env:
-          PATH_TO_TCL: abc
-          PATH_TO_LLVM: /usr/bin/llvm-config
+          PATH_TO_TCL: /usr/lib/tcl${{ env.USE_TCL_VERSION }}/tclConfig.sh
+          PATH_TO_LLVM: /usr/lib/llvm-${{ env.USE_LLVM_VERSION }}/bin/llvm-config
       - name: Build
         run: make
       - name: Test
