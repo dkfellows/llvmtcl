@@ -41,7 +41,6 @@
 #include <llvm/MC/TargetRegistry.h>
 
 #include <llvm/Transforms/IPO.h>
-#include <llvm/Transforms/Coroutines.h>
 
 #include <llvm-c/Analysis.h>
 #include <llvm-c/Core.h>
@@ -61,23 +60,6 @@
 #ifdef API_7
 #include <llvm-c/Transforms/Utils.h>
 #endif // API_7
-
-/*
- * ------------------------------------------------------------------------
- *
- * Missing piece of LLVM C API.
- *
- * ------------------------------------------------------------------------
- */
-
-static void
-LLVMAddCoroutinePassesToExtensionPoints(
-    LLVMPassManagerBuilderRef ref)
-{
-    auto Builder = reinterpret_cast<llvm::PassManagerBuilder*>(ref);
-
-    addCoroutinePassesToExtensionPoints(*Builder);
-}
 
 /*
  * ------------------------------------------------------------------------
