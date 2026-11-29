@@ -21,7 +21,7 @@ jobs:
         run: |
           ./configure --with-tcl=$PATH_TO_TCL --with-llvm-config=$PATH_TO_LLVM
         env:
-          PATH_TO_TCL: /usr/lib/tcl${{ env.USE_TCL_VERSION }}/tclConfig.sh
+          PATH_TO_TCL: /usr/lib/tcl${{ env.USE_TCL_VERSION }}
           PATH_TO_LLVM: /usr/lib/llvm-${{ env.USE_LLVM_VERSION }}/bin/llvm-config
       - name: Build
         run: make
