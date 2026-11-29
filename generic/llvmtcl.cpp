@@ -49,10 +49,7 @@
 #include <llvm-c/TargetMachine.h>
 #include <llvm-c/BitWriter.h>
 #include <llvm-c/BitReader.h>
-
 #include <llvm-c/Transforms/PassBuilder.h>
-#include <llvm-c/Transforms/Scalar.h>
-#include <llvm-c/Transforms/Vectorize.h>
 
 #include "version.h"
 #include "llvmtcl.h"
