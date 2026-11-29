@@ -51,7 +51,6 @@
 #include <llvm-c/BitReader.h>
 
 #include <llvm-c/Transforms/PassBuilder.h>
-#include <llvm-c/Transforms/IPO.h>
 #include <llvm-c/Transforms/Scalar.h>
 #include <llvm-c/Transforms/Vectorize.h>
 
