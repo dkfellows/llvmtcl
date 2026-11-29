@@ -148,6 +148,9 @@ NewObj(const std::string &str)
 static inline tcl::value
 NewObj(const char *str)
 {
+#ifndef TCL_AUTO_LENGTH
+#define TCL_AUTO_LENGTH (-1)
+#endif
     return Tcl_NewStringObj(str, TCL_AUTO_LENGTH);
 }
 
