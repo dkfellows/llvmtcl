@@ -18,26 +18,33 @@
 #include <iostream>
 #include <sstream>
 #include <map>
-#include <llvm/Support/raw_ostream.h>
-#include <llvm/Support/TargetRegistry.h>
-#include <llvm/Support/Host.h>
 
 #include "version.h"
-#include <llvm/IR/PassManager.h>
 
-#include <llvm/Transforms/IPO/PassManagerBuilder.h>
-#include <llvm/Transforms/IPO.h>
-#include <llvm/Transforms/Coroutines.h>
+#include <llvm/Passes/PassBuilder.h>
+
+#include <llvm/IR/PassManager.h>
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/Intrinsics.h>
 #include <llvm/IR/DerivedTypes.h>
 #include <llvm/IR/LegacyPassManager.h>
 #include <llvm/IR/Verifier.h>
+
+#include <llvm/Support/raw_ostream.h>
 #include <llvm/Support/CommandLine.h>
 #include <llvm/Support/DynamicLibrary.h>
+
 #include <llvm/ExecutionEngine/ExecutionEngine.h>
 #include <llvm/ExecutionEngine/GenericValue.h>
 #include <llvm/ExecutionEngine/SectionMemoryManager.h>
+
+#include <llvm/TargetParser/Host.h>
+
+#include <llvm/MC/TargetRegistry.h>
+
+#include <llvm/Transforms/IPO.h>
+#include <llvm/Transforms/Coroutines.h>
+
 #include <llvm-c/Analysis.h>
 #include <llvm-c/Core.h>
 #include <llvm-c/ExecutionEngine.h>
@@ -45,10 +52,12 @@
 #include <llvm-c/TargetMachine.h>
 #include <llvm-c/BitWriter.h>
 #include <llvm-c/BitReader.h>
-#include <llvm-c/Transforms/PassManagerBuilder.h>
+
+#include <llvm-c/Transforms/PassBuilder.h>
 #include <llvm-c/Transforms/IPO.h>
 #include <llvm-c/Transforms/Scalar.h>
 #include <llvm-c/Transforms/Vectorize.h>
+
 #include "llvmtcl.h"
 #ifdef API_7
 #include <llvm-c/Transforms/Utils.h>

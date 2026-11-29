@@ -146,6 +146,12 @@ NewObj(const std::string &str)
 }
 
 static inline tcl::value
+NewObj(const char *str)
+{
+    return Tcl_NewStringObj(str, TCL_AUTO_LENGTH);
+}
+
+static inline tcl::value
 NewObj(bool boolean)
 {
     return Tcl_NewBooleanObj(boolean);
