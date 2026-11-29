@@ -19,8 +19,6 @@
 #include <sstream>
 #include <map>
 
-#include "version.h"
-
 #include <llvm/Passes/PassBuilder.h>
 
 #include <llvm/IR/PassManager.h>
@@ -58,6 +56,7 @@
 #include <llvm-c/Transforms/Scalar.h>
 #include <llvm-c/Transforms/Vectorize.h>
 
+#include "version.h"
 #include "llvmtcl.h"
 #ifdef API_7
 #include <llvm-c/Transforms/Utils.h>
