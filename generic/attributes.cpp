@@ -13,7 +13,7 @@
 
 #include "llvmtcl.h"
 #include "version.h"
-#include "llvm/IR/CallSite.h"
+#include <llvm/IR/InstrTypes.h>
 
 using namespace llvm;
 
@@ -395,15 +395,10 @@ AddInstrAttribute(
 	Tcl_WrongNumArgs(interp, 1, objv, "Instr index PA");
 	return TCL_ERROR;
     }
-    Instruction *instr;
-    if (GetValueFromObj(interp, objv[1], "expected function argument",
-	    instr) != TCL_OK)
+    CallBase *call;
+    if (GetValueFromObj(interp, objv[1], "expected call or invoke instruction",
+	    call) != TCL_OK)
         return TCL_ERROR;
-    CallSite call(instr);
-    if (!instr) {
-	SetStringResult(interp, "expected call or invoke instruction");
-	return TCL_ERROR;
-    }
     int iarg2 = 0;
     if (Tcl_GetIntFromObj(interp, objv[2], &iarg2) != TCL_OK)
         return TCL_ERROR;
@@ -411,8 +406,7 @@ AddInstrAttribute(
     Attribute::AttrKind attr;
     if (GetAttrFromObj(interp, objv[3], attr) != TCL_OK)
 	return TCL_ERROR;
-    call.setAttributes(call.getAttributes().addAttribute(
-	    instr->getContext(), index, attr));
+    call->addAttributeAtIndex(index, attr);
     return TCL_OK;
 }
 
@@ -437,15 +431,10 @@ RemoveInstrAttribute(
 	Tcl_WrongNumArgs(interp, 1, objv, "Instr index PA");
 	return TCL_ERROR;
     }
-    Instruction *instr;
-    if (GetValueFromObj(interp, objv[1], "expected function argument",
-	    instr) != TCL_OK)
+    CallBase *call;
+    if (GetValueFromObj(interp, objv[1], "expected call or invoke instruction",
+	    call) != TCL_OK)
         return TCL_ERROR;
-    CallSite call(instr);
-    if (!instr) {
-	SetStringResult(interp, "expected call or invoke instruction");
-	return TCL_ERROR;
-    }
     int iarg2 = 0;
     if (Tcl_GetIntFromObj(interp, objv[2], &iarg2) != TCL_OK)
         return TCL_ERROR;
@@ -453,8 +442,7 @@ RemoveInstrAttribute(
     Attribute::AttrKind attr;
     if (GetAttrFromObj(interp, objv[3], attr) != TCL_OK)
 	return TCL_ERROR;
-    call.setAttributes(call.getAttributes().removeAttribute(
-	    instr->getContext(), index, attr));
+    call->removeAttributeAtIndex(index, attr);
     return TCL_OK;
 }
 
