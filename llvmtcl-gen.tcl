@@ -64,15 +64,15 @@ proc gen_api_call {cf of l} {
 		error "Unknown type '$fargtype' in '$l'"
 	    }
 	    if {[string length $fargname]} {
-		puts -nonewline $cf "$fargname " 
+		puts -nonewline $cf "$fargname "
 	    } else {
-		puts -nonewline $cf "$fargtype " 
+		puts -nonewline $cf "$fargtype "
 	    }
 	    set skip_next 1
 	} elseif {$fargname ne ""} {
-	    puts -nonewline $cf "$fargname " 
+	    puts -nonewline $cf "$fargname "
 	} else {
-	    puts -nonewline $cf "$fargtype " 
+	    puts -nonewline $cf "$fargtype "
 	}
 	incr n
     }
@@ -385,16 +385,15 @@ proc gen_api_call {cf of l} {
     puts $cf "\}"
     puts $cf ""
 
-    set cmdnm $nm
-    if {[string match "LLVM*" $cmdnm]} {
-	set cmdnm [string range $cmdnm 4 end]
+    if {![regexp -- {^(?:LLVM)?([a-zA-Z]+)\d*$} $nm -> cmdnm]} {
+	set cmdnm $nm
     }
     puts $of "    LLVMObjCmd(\"llvmtcl::$cmdnm\", ${nm}ObjCmd);"
 }
 
 proc gen_enum {cf l} {
-    set idx1 [string first \{ $l]
-    set idx2 [string last \} $l]
+    set idx1 [string first "\{" $l]
+    set idx2 [string last "\}" $l]
     set vals [split [string trim [string range $l [expr {$idx1 + 1}] [expr {$idx2 - 1}]]] ,]
     set nm [string trim [string trim [string trim [string range $l [expr {$idx2+1}] end]] \;]]
     puts $cf "int Get${nm}FromObj(Tcl_Interp* interp, Tcl_Obj* obj, $nm& e) \{"
@@ -480,12 +479,12 @@ proc gen_map {mf l} {
     puts $mf "\}"
 }
 
-set srcdir [file dirname [info script]]
-if {[llength $argv] >= 1} {
-    set targetdir [lindex $argv 0]
+set srcdir [file normalize [file dirname [info script]]]
+set targetdir [file normalize [if {[llength $argv] >= 1} {
+    lindex $argv 0
 } else {
-    set targetdir [file join $srcdir generic generated]
-}
+    file join $srcdir generic generated
+}]]
 
 set f [open [file join $srcdir llvmtcl-gen.inp] r]
 set ll [split [read $f] \n]

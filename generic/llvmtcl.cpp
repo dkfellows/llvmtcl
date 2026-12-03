@@ -18,26 +18,30 @@
 #include <iostream>
 #include <sstream>
 #include <map>
-#include <llvm/Support/raw_ostream.h>
-#include <llvm/Support/TargetRegistry.h>
-#include <llvm/Support/Host.h>
 
-#include "version.h"
+#include <llvm/Passes/PassBuilder.h>
+
 #include <llvm/IR/PassManager.h>
-
-#include <llvm/Transforms/IPO/PassManagerBuilder.h>
-#include <llvm/Transforms/IPO.h>
-#include <llvm/Transforms/Coroutines.h>
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/Intrinsics.h>
 #include <llvm/IR/DerivedTypes.h>
 #include <llvm/IR/LegacyPassManager.h>
 #include <llvm/IR/Verifier.h>
+
+#include <llvm/Support/raw_ostream.h>
 #include <llvm/Support/CommandLine.h>
 #include <llvm/Support/DynamicLibrary.h>
+
 #include <llvm/ExecutionEngine/ExecutionEngine.h>
 #include <llvm/ExecutionEngine/GenericValue.h>
 #include <llvm/ExecutionEngine/SectionMemoryManager.h>
+
+#include <llvm/TargetParser/Host.h>
+
+#include <llvm/MC/TargetRegistry.h>
+
+#include <llvm/Transforms/IPO.h>
+
 #include <llvm-c/Analysis.h>
 #include <llvm-c/Core.h>
 #include <llvm-c/ExecutionEngine.h>
@@ -45,31 +49,10 @@
 #include <llvm-c/TargetMachine.h>
 #include <llvm-c/BitWriter.h>
 #include <llvm-c/BitReader.h>
-#include <llvm-c/Transforms/PassManagerBuilder.h>
-#include <llvm-c/Transforms/IPO.h>
-#include <llvm-c/Transforms/Scalar.h>
-#include <llvm-c/Transforms/Vectorize.h>
+#include <llvm-c/Transforms/PassBuilder.h>
+
+#include "version.h"
 #include "llvmtcl.h"
-#ifdef API_7
-#include <llvm-c/Transforms/Utils.h>
-#endif // API_7
-
-/*
- * ------------------------------------------------------------------------
- *
- * Missing piece of LLVM C API.
- *
- * ------------------------------------------------------------------------
- */
-
-static void
-LLVMAddCoroutinePassesToExtensionPoints(
-    LLVMPassManagerBuilderRef ref)
-{
-    auto Builder = reinterpret_cast<llvm::PassManagerBuilder*>(ref);
-
-    addCoroutinePassesToExtensionPoints(*Builder);
-}
 
 /*
  * ------------------------------------------------------------------------
@@ -472,9 +455,9 @@ BuildInvoke(
     int objc,
     Tcl_Obj *const objv[])
 {
-    if (objc != 7) {
+    if (objc != 8) {
         Tcl_WrongNumArgs(interp, 1, objv,
-		"BuilderRef Fn ArgsList ThenBlock CatchBlock Name");
+		"BuilderRef Ty Fn ArgsList ThenBlock CatchBlock Name");
         return TCL_ERROR;
     }
 
@@ -482,31 +465,35 @@ BuildInvoke(
     if (GetLLVMBuilderRefFromObj(interp, objv[1], builder) != TCL_OK)
         return TCL_ERROR;
 
+    LLVMTypeRef ty = 0;
+    if (GetLLVMTypeRefFromObj(interp, objv[2], ty) != TCL_OK)
+	return TCL_ERROR;
+
     LLVMValueRef fn = 0;
-    if (GetLLVMValueRefFromObj(interp, objv[2], fn) != TCL_OK)
+    if (GetLLVMValueRefFromObj(interp, objv[3], fn) != TCL_OK)
         return TCL_ERROR;
 
     int aobjc = 0;
     Tcl_Obj **aobjv = 0;
-    if (Tcl_ListObjGetElements(interp, objv[3], &aobjc, &aobjv) != TCL_OK) {
+    if (Tcl_ListObjGetElements(interp, objv[4], &aobjc, &aobjv) != TCL_OK) {
 	SetStringResult(interp, "ArgsList not specified as list");
 	return TCL_ERROR;
     }
 
     LLVMBasicBlockRef thenBlock = 0;
     LLVMBasicBlockRef catchBlock = 0;
-    std::string name = Tcl_GetStringFromObj(objv[6], 0);
+    std::string name = Tcl_GetStringFromObj(objv[7], 0);
 
     std::vector<LLVMValueRef> args(aobjc);
     for(int i = 0; i < aobjc; i++)
 	if (GetLLVMValueRefFromObj(interp, aobjv[i], args[i]) != TCL_OK)
 	    return TCL_ERROR;
-    if (GetLLVMBasicBlockRefFromObj(interp, objv[4], thenBlock) != TCL_OK)
+    if (GetLLVMBasicBlockRefFromObj(interp, objv[5], thenBlock) != TCL_OK)
         return TCL_ERROR;
-    if (GetLLVMBasicBlockRefFromObj(interp, objv[5], catchBlock) != TCL_OK)
+    if (GetLLVMBasicBlockRefFromObj(interp, objv[6], catchBlock) != TCL_OK)
         return TCL_ERROR;
 
-    LLVMValueRef rt = LLVMBuildInvoke(builder, fn, args.data(), aobjc,
+    LLVMValueRef rt = LLVMBuildInvoke2(builder, ty, fn, args.data(), aobjc,
 	    thenBlock, catchBlock, name.c_str());
 
     Tcl_SetObjResult(interp, NewObj(rt));

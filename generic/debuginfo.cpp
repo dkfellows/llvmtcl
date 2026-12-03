@@ -191,12 +191,16 @@ CreateDebugBuilder(
      *
      * Where is this documented? In a presentation of all places...
      * https://llvm.org/devmtg/2014-10/Slides/Christopher-DebugInfoTutorial.pdf
+     * Also (though basically undescribed):
+     * https://llvm.org/docs/tutorial/MyFirstLanguageFrontend/LangImpl09.html
      */
     if (addGlobalMeta) {
 	module->addModuleFlag(Module::Warning, "Debug Info Version",
 		DEBUG_METADATA_VERSION);
+#ifdef __OSX__
 	if (Triple(sys::getProcessTriple()).isOSDarwin())
 	    module->addModuleFlag(Module::Warning, "Dwarf Version", 2);
+#endif // __OSX__
     }
 
     Tcl_SetObjResult(interp, NewObj(new DIBuilder(*module)));
