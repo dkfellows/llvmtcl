@@ -14,6 +14,7 @@
 #include "llvmtcl.h"
 #include <llvm/Transforms/Utils/Cloning.h>
 #include <llvm/IR/DerivedTypes.h>
+#include <llvm/TargetParser/Host.h>
 #include <llvm-c/Core.h>
 #include <llvm-c/BitReader.h>
 #include "version.h"

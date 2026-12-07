@@ -11,6 +11,7 @@
 
 #include "tcl.h"
 #include <map>
+#include <llvm/TargetParser/Host.h>
 #include "llvm/IR/DIBuilder.h"
 #include "llvm-c/Core.h"
 #include "llvmtcl.h"
@@ -197,10 +198,8 @@ CreateDebugBuilder(
     if (addGlobalMeta) {
 	module->addModuleFlag(Module::Warning, "Debug Info Version",
 		DEBUG_METADATA_VERSION);
-#ifdef __OSX__
 	if (Triple(sys::getProcessTriple()).isOSDarwin())
 	    module->addModuleFlag(Module::Warning, "Dwarf Version", 2);
-#endif // __OSX__
     }
 
     Tcl_SetObjResult(interp, NewObj(new DIBuilder(*module)));

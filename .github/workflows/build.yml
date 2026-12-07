@@ -5,7 +5,6 @@ permissions:
 env:
   USE_TCL_VERSION: 8.6
   USE_LLVM_VERSION: 18
-  CC: clang-18
 jobs:
   build:
     runs-on: ubuntu-slim
@@ -16,11 +15,11 @@ jobs:
       - name: Install Dependencies
         uses: UomResearchIT/actions/apt-get-install@v1.2.7
         with:
-          packages: tcl${{ env.USE_TCL_VERSION }}-dev llvm-${{ env.USE_LLVM_VERSION }}-dev clang-${{ env.USE_LLVM_VERSION }} libc++-dev libc++abi-dev
+          packages: tcl${{ env.USE_TCL_VERSION }}-dev llvm-${{ env.USE_LLVM_VERSION }}-dev
         timeout-minutes: 5
       - name: Configure
         run: |
-          $CC --version || true
+          gcc --version || true
           ./configure --with-tcl=$PATH_TO_TCL --with-llvm-config=$PATH_TO_LLVM
         env:
           PATH_TO_TCL: /usr/lib/tcl${{ env.USE_TCL_VERSION }}
