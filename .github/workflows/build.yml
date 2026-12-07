@@ -5,6 +5,7 @@ permissions:
 env:
   USE_TCL_VERSION: 8.6
   USE_LLVM_VERSION: 18
+  CC: clang
 jobs:
   build:
     runs-on: ubuntu-slim
@@ -19,7 +20,7 @@ jobs:
         timeout-minutes: 5
       - name: Configure
         run: |
-          gcc --version || true
+          $CC --version || true
           ./configure --with-tcl=$PATH_TO_TCL --with-llvm-config=$PATH_TO_LLVM
         env:
           PATH_TO_TCL: /usr/lib/tcl${{ env.USE_TCL_VERSION }}
