@@ -5,7 +5,6 @@ permissions:
 env:
   USE_TCL_VERSION: 8.6
   USE_LLVM_VERSION: 18
-  CC: clang
 jobs:
   build:
     runs-on: ubuntu-slim
@@ -13,10 +12,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         timeout-minutes: 5
+      - name: Set up Clang
+        id: clang
+        uses: egor-tensin/setup-clang@v2.3.3
+        with:
+          version: ${{ env.USE_LLVM_VERSION }}
       - name: Install Dependencies
         uses: UomResearchIT/actions/apt-get-install@v1.2.7
         with:
-          packages: tcl${{ env.USE_TCL_VERSION }}-dev llvm-${{ env.USE_LLVM_VERSION }}-dev
+          packages: tcl${{ env.USE_TCL_VERSION }}-dev
+          # llvm-${{ env.USE_LLVM_VERSION }}-dev
         timeout-minutes: 5
       - name: Configure
         run: |
@@ -25,6 +30,7 @@ jobs:
         env:
           PATH_TO_TCL: /usr/lib/tcl${{ env.USE_TCL_VERSION }}
           PATH_TO_LLVM: /usr/lib/llvm-${{ env.USE_LLVM_VERSION }}/bin/llvm-config
+          CC: ${{ steps.clang.outputs.clang }}
       - name: Build
         run: make
       - name: Test
