@@ -138,7 +138,7 @@ CallInitialisePackageFunction(
 	    "can only initialise using a function", function) != TCL_OK)
 	return TCL_ERROR;
 
-    auto address = engine->getFunctionAddress(function->getName());
+    auto address = engine->getFunctionAddress(function->getName().str());
     auto initFunction = reinterpret_cast<initFunction_t>(address);
     if (initFunction == nullptr) {
 	SetStringResult(interp, "no address for initialiser");
