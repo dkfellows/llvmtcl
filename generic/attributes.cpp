@@ -114,7 +114,7 @@ GetAttrFromObj(
  * DescribeAttributes --
  *
  *	Converts a set of attributes into the list of descriptions of
- *	attributes that apply to a particular slot.
+ *	attributes that apply.
  *
  * ----------------------------------------------------------------------
  */
@@ -122,8 +122,7 @@ GetAttrFromObj(
 template<typename T>
 static Tcl_Obj *
 DescribeAttributes(
-    T attrs,
-    unsigned slot)
+    T attrs)
 {
     auto list = Tcl_NewObj();
     for (auto map = &attrMap[0] ; map->name ; map++)
@@ -196,7 +195,6 @@ RemoveFunctionAttr(
     return TCL_OK;
 }
 
-#if 0
 /*
  * ----------------------------------------------------------------------
  *
@@ -222,17 +220,10 @@ GetFunctionAttr(
     if (GetValueFromObj(interp, objv[1], "expected function",
 	    func) != TCL_OK)
         return TCL_ERROR;
-    auto attrs = func->getAttributes();
-#ifdef API_5
-    auto fa = attrs.getAttributes(AttributeList::FunctionIndex);
-    Tcl_Obj *result = DescribeAttributes(fa, 0);
-#else //!API_5
-    Tcl_Obj *result = DescribeAttributes(attrs, AttributeSet::FunctionIndex);
-#endif
-    Tcl_SetObjResult(interp, result);
+    Tcl_SetObjResult(interp, DescribeAttributes(
+	    func->getAttributes()->getFnAttrs()));
     return TCL_OK;
 }
-#endif
 
 /*
  * ----------------------------------------------------------------------
@@ -359,9 +350,8 @@ GetAttribute(
     if (GetValueFromObj(interp, objv[1], "expected function argument",
 	    arg) != TCL_OK)
         return TCL_ERROR;
-    auto func = arg->getParent();
-    auto attrs = func->getParamAttributes(arg->getArgNo());
-    Tcl_SetObjResult(interp, DescribeAttributes(pa, 0));
+    Tcl_SetObjResult(interp, DescribeAttributes(
+	    arg->getParent()->getParamAttributes(arg->getArgNo())));
     return TCL_OK;
 }
 
