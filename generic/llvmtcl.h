@@ -75,7 +75,7 @@ DECL_CMD(AddAttribute);
 DECL_CMD(AddFunctionAttr);
 DECL_CMD(AddInstrAttribute);
 DECL_CMD(GetAttribute);
-DECL_CMD(GetFunctionAttr);
+//DECL_CMD(GetFunctionAttr);
 DECL_CMD(RemoveAttribute);
 DECL_CMD(RemoveFunctionAttr);
 DECL_CMD(RemoveInstrAttribute);

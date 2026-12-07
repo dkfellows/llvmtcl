@@ -196,6 +196,7 @@ RemoveFunctionAttr(
     return TCL_OK;
 }
 
+#if 0
 /*
  * ----------------------------------------------------------------------
  *
@@ -231,6 +232,7 @@ GetFunctionAttr(
     Tcl_SetObjResult(interp, result);
     return TCL_OK;
 }
+#endif
 
 /*
  * ----------------------------------------------------------------------
