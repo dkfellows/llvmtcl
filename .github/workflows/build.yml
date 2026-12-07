@@ -19,6 +19,7 @@ jobs:
         timeout-minutes: 5
       - name: Configure
         run: |
+          gcc --version || true
           ./configure --with-tcl=$PATH_TO_TCL --with-llvm-config=$PATH_TO_LLVM
         env:
           PATH_TO_TCL: /usr/lib/tcl${{ env.USE_TCL_VERSION }}
