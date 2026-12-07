@@ -221,7 +221,7 @@ GetFunctionAttr(
 	    func) != TCL_OK)
         return TCL_ERROR;
     Tcl_SetObjResult(interp, DescribeAttributes(
-	    func->getAttributes()->getFnAttrs()));
+	    func->getAttributes().getFnAttrs()));
     return TCL_OK;
 }
 
@@ -245,7 +245,6 @@ AddAttribute(
     Argument *arg;
     Attribute::AttrKind attr;
 
-#ifdef API_5
     if (objc != 3 && objc != 4) {
 	Tcl_WrongNumArgs(interp, 1, objv, "FnArg PA ?Int?");
 	return TCL_ERROR;
@@ -255,11 +254,13 @@ AddAttribute(
         return TCL_ERROR;
     if (GetAttrFromObj(interp, objv[2], attr) != TCL_OK)
 	return TCL_ERROR;
+#if 0
     if (AttributeFuncs::typeIncompatible(arg->getType()).contains(attr)) {
 	SetStringResult(interp,
 		"attribute cannot be applied to arguments of that type");
 	return TCL_ERROR;
     }
+#endif
 
     if (objc == 4) {
 	// TODO: parsing of value should depend on kind of attribute
@@ -270,21 +271,6 @@ AddAttribute(
     } else {
 	arg->addAttr(attr);
     }
-#else // !API_5
-    // The API for handling values before LLVM 5 was really nasty!
-    if (objc != 3) {
-	Tcl_WrongNumArgs(interp, 1, objv, "FnArg PA");
-	return TCL_ERROR;
-    }
-    if (GetValueFromObj(interp, objv[1], "expected function argument",
-	    arg) != TCL_OK)
-	return TCL_ERROR;
-    if (GetAttrFromObj(interp, objv[2], attr) != TCL_OK)
-	return TCL_ERROR;
-
-    arg->addAttr(AttributeSet::get(arg->getContext(), arg->getArgNo(),
-	    attr));
-#endif // API_5
     return TCL_OK;
 }
 
@@ -351,7 +337,7 @@ GetAttribute(
 	    arg) != TCL_OK)
         return TCL_ERROR;
     Tcl_SetObjResult(interp, DescribeAttributes(
-	    arg->getParent()->getParamAttributes(arg->getArgNo())));
+	    arg->getParent()->getAttributes().getParamAttrs(arg->getArgNo())));
     return TCL_OK;
 }
 
