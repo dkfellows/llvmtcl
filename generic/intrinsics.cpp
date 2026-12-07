@@ -209,7 +209,7 @@ GetIntrinsicDefinition(
     vector<Intrinsic::IITDescriptor::ArgKind> requiredKinds;
     for (auto desc : descs) {
 	if (desc.Kind >= Intrinsic::IITDescriptor::Argument &&
-		desc.Kind <= Intrinsic::IITDescriptor::PtrToArgument) {
+		desc.Kind <= Intrinsic::IITDescriptor::Pointer) {
 	    size_t num = 1 + desc.getArgumentNumber();
 	    reqs = (num>reqs ? num : reqs);
 	    while (requiredKinds.size() < num)
