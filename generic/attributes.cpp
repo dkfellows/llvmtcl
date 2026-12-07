@@ -13,7 +13,7 @@
 
 #include "llvmtcl.h"
 #include "version.h"
-#include "llvm/IR/CallSite.h"
+#include <llvm/IR/InstrTypes.h>
 
 using namespace llvm;
 
@@ -36,7 +36,6 @@ static const AttributeMapper attrMap[] = {
     ATTRDEF(Alignment,		align),
     ATTRDEF(StackAlignment,	alignstack),
     ATTRDEF(AlwaysInline,	alwaysinline),
-    ATTRDEF(ArgMemOnly,		argmemonly),
     ATTRDEF(Builtin,		builtin),
     ATTRDEF(ByVal,		byval),
     ATTRDEF(Cold,		cold),
@@ -115,7 +114,7 @@ GetAttrFromObj(
  * DescribeAttributes --
  *
  *	Converts a set of attributes into the list of descriptions of
- *	attributes that apply to a particular slot.
+ *	attributes that apply.
  *
  * ----------------------------------------------------------------------
  */
@@ -123,16 +122,11 @@ GetAttrFromObj(
 template<typename T>
 static Tcl_Obj *
 DescribeAttributes(
-    T attrs,
-    unsigned slot)
+    T attrs)
 {
     auto list = Tcl_NewObj();
     for (auto map = &attrMap[0] ; map->name ; map++)
-	if (attrs.hasAttribute(
-#ifndef API_5
-		slot,
-#endif // !API_5
-		map->kind))
+	if (attrs.hasAttribute(map->kind))
 	    Tcl_ListObjAppendElement(NULL, list, NewObj(map->name));
     return list;
 }
@@ -226,14 +220,8 @@ GetFunctionAttr(
     if (GetValueFromObj(interp, objv[1], "expected function",
 	    func) != TCL_OK)
         return TCL_ERROR;
-    auto attrs = func->getAttributes();
-#ifdef API_5
-    auto fa = attrs.getAttributes(AttributeList::FunctionIndex);
-    Tcl_Obj *result = DescribeAttributes(fa, 0);
-#else //!API_5
-    Tcl_Obj *result = DescribeAttributes(attrs, AttributeSet::FunctionIndex);
-#endif
-    Tcl_SetObjResult(interp, result);
+    Tcl_SetObjResult(interp, DescribeAttributes(
+	    func->getAttributes().getFnAttrs()));
     return TCL_OK;
 }
 
@@ -257,7 +245,6 @@ AddAttribute(
     Argument *arg;
     Attribute::AttrKind attr;
 
-#ifdef API_5
     if (objc != 3 && objc != 4) {
 	Tcl_WrongNumArgs(interp, 1, objv, "FnArg PA ?Int?");
 	return TCL_ERROR;
@@ -267,11 +254,13 @@ AddAttribute(
         return TCL_ERROR;
     if (GetAttrFromObj(interp, objv[2], attr) != TCL_OK)
 	return TCL_ERROR;
+#if 0
     if (AttributeFuncs::typeIncompatible(arg->getType()).contains(attr)) {
 	SetStringResult(interp,
 		"attribute cannot be applied to arguments of that type");
 	return TCL_ERROR;
     }
+#endif
 
     if (objc == 4) {
 	// TODO: parsing of value should depend on kind of attribute
@@ -282,21 +271,6 @@ AddAttribute(
     } else {
 	arg->addAttr(attr);
     }
-#else // !API_5
-    // The API for handling values before LLVM 5 was really nasty!
-    if (objc != 3) {
-	Tcl_WrongNumArgs(interp, 1, objv, "FnArg PA");
-	return TCL_ERROR;
-    }
-    if (GetValueFromObj(interp, objv[1], "expected function argument",
-	    arg) != TCL_OK)
-	return TCL_ERROR;
-    if (GetAttrFromObj(interp, objv[2], attr) != TCL_OK)
-	return TCL_ERROR;
-
-    arg->addAttr(AttributeSet::get(arg->getContext(), arg->getArgNo(),
-	    attr));
-#endif // API_5
     return TCL_OK;
 }
 
@@ -362,15 +336,8 @@ GetAttribute(
     if (GetValueFromObj(interp, objv[1], "expected function argument",
 	    arg) != TCL_OK)
         return TCL_ERROR;
-    auto func = arg->getParent();
-    auto attrs = func->getAttributes();
-#ifdef API_5
-    auto pa = attrs.getParamAttributes(arg->getArgNo());
-    Tcl_SetObjResult(interp, DescribeAttributes(pa, 0));
-#else // !API_5
-    Tcl_SetObjResult(interp,
-	    DescribeAttributes(attrs, arg->getArgNo()));
-#endif // API_5
+    Tcl_SetObjResult(interp, DescribeAttributes(
+	    arg->getParent()->getAttributes().getParamAttrs(arg->getArgNo())));
     return TCL_OK;
 }
 
@@ -395,15 +362,10 @@ AddInstrAttribute(
 	Tcl_WrongNumArgs(interp, 1, objv, "Instr index PA");
 	return TCL_ERROR;
     }
-    Instruction *instr;
-    if (GetValueFromObj(interp, objv[1], "expected function argument",
-	    instr) != TCL_OK)
+    CallBase *call;
+    if (GetValueFromObj(interp, objv[1], "expected call or invoke instruction",
+	    call) != TCL_OK)
         return TCL_ERROR;
-    CallSite call(instr);
-    if (!instr) {
-	SetStringResult(interp, "expected call or invoke instruction");
-	return TCL_ERROR;
-    }
     int iarg2 = 0;
     if (Tcl_GetIntFromObj(interp, objv[2], &iarg2) != TCL_OK)
         return TCL_ERROR;
@@ -411,8 +373,7 @@ AddInstrAttribute(
     Attribute::AttrKind attr;
     if (GetAttrFromObj(interp, objv[3], attr) != TCL_OK)
 	return TCL_ERROR;
-    call.setAttributes(call.getAttributes().addAttribute(
-	    instr->getContext(), index, attr));
+    call->addAttributeAtIndex(index, attr);
     return TCL_OK;
 }
 
@@ -437,15 +398,10 @@ RemoveInstrAttribute(
 	Tcl_WrongNumArgs(interp, 1, objv, "Instr index PA");
 	return TCL_ERROR;
     }
-    Instruction *instr;
-    if (GetValueFromObj(interp, objv[1], "expected function argument",
-	    instr) != TCL_OK)
+    CallBase *call;
+    if (GetValueFromObj(interp, objv[1], "expected call or invoke instruction",
+	    call) != TCL_OK)
         return TCL_ERROR;
-    CallSite call(instr);
-    if (!instr) {
-	SetStringResult(interp, "expected call or invoke instruction");
-	return TCL_ERROR;
-    }
     int iarg2 = 0;
     if (Tcl_GetIntFromObj(interp, objv[2], &iarg2) != TCL_OK)
         return TCL_ERROR;
@@ -453,8 +409,7 @@ RemoveInstrAttribute(
     Attribute::AttrKind attr;
     if (GetAttrFromObj(interp, objv[3], attr) != TCL_OK)
 	return TCL_ERROR;
-    call.setAttributes(call.getAttributes().removeAttribute(
-	    instr->getContext(), index, attr));
+    call->removeAttributeAtIndex(index, attr);
     return TCL_OK;
 }
 

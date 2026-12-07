@@ -13,6 +13,8 @@
 #include <tcl.h>
 #include "llvmtcl.h"
 #include <llvm/Transforms/Utils/Cloning.h>
+#include <llvm/IR/DerivedTypes.h>
+#include <llvm/TargetParser/Host.h>
 #include <llvm-c/Core.h>
 #include <llvm-c/BitReader.h>
 #include "version.h"
@@ -35,14 +37,14 @@ InstallStdio(
     LLVMExecutionEngineRef eeRef)
 {
     auto engine = llvm::unwrap(eeRef);
-    auto void_ptr_type = llvm::Type::getInt8PtrTy(mod->getContext());
+    auto ptr_type = llvm::PointerType::getUnqual(mod->getContext());
 
     engine->addGlobalMapping(llvm::cast<llvm::GlobalVariable>(
-	    mod->getOrInsertGlobal("stdin", void_ptr_type)), stdin);
+	    mod->getOrInsertGlobal("stdin", ptr_type)), stdin);
     engine->addGlobalMapping(llvm::cast<llvm::GlobalVariable>(
-	    mod->getOrInsertGlobal("stdout", void_ptr_type)), stdout);
+	    mod->getOrInsertGlobal("stdout", ptr_type)), stdout);
     engine->addGlobalMapping(llvm::cast<llvm::GlobalVariable>(
-	    mod->getOrInsertGlobal("stderr", void_ptr_type)), stderr);
+	    mod->getOrInsertGlobal("stderr", ptr_type)), stderr);
 }
 
 /*
