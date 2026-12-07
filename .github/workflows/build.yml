@@ -16,7 +16,7 @@ jobs:
       - name: Install Dependencies
         uses: UomResearchIT/actions/apt-get-install@v1.2.7
         with:
-          packages: tcl${{ env.USE_TCL_VERSION }}-dev llvm-${{ env.USE_LLVM_VERSION }}-dev clang-${{ env.USE_LLVM_VERSION }}
+          packages: tcl${{ env.USE_TCL_VERSION }}-dev llvm-${{ env.USE_LLVM_VERSION }}-dev clang-${{ env.USE_LLVM_VERSION }} libstdc++-12-dev
         timeout-minutes: 5
       - name: Configure
         run: |
