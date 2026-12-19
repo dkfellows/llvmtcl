@@ -1,13 +1,15 @@
 package require Tcl 8.6-
 
-proc gen_api_call {cf of l} {
+proc gen_api_call {cf of l db} {
     lassign [split $l "("] rtnm fargs
     set rtnm [string trim $rtnm]
     set fargs [string trim $fargs]
     set rt [join [lrange [split $rtnm] 0 end-1] " "]
     set nm [lindex [split $rtnm] end]
     set fargs [string range $fargs 0 [expr {[string first ")" $fargs]-1}]]
-    puts $cf "int ${nm}ObjCmd(ClientData clientData, Tcl_Interp* interp, int objc, Tcl_Obj* const objv\[\]) \{"
+    set wrappedName $nm
+    set wrapperName "${nm}ObjCmd"
+    puts $cf "int ${wrapperName}(ClientData clientData, Tcl_Interp* interp, int objc, Tcl_Obj* const objv\[\]) \{"
     set fargsl {}
     if {[string trim $fargs] ne "void"} {
         foreach farg [split $fargs ,] {
@@ -389,9 +391,12 @@ proc gen_api_call {cf of l} {
         set cmdnm $nm
     }
     puts $of "    LLVMObjCmd(\"llvmtcl::$cmdnm\", ${nm}ObjCmd);"
+    if {$db ne ""} {
+        puts $db "wrapped $wrappedName with $wrapperName bound as $cmdnm"
+    }
 }
 
-proc gen_enum {cf l} {
+proc gen_enum {cf l db} {
     set idx1 [string first "\{" $l]
     set idx2 [string last "\}" $l]
     set vals [split [string trim [string range $l [expr {$idx1 + 1}] [expr {$idx2 - 1}]]] ,]
@@ -429,9 +434,12 @@ proc gen_enum {cf l} {
     puts $cf "        s = e2s\[e\];"
     puts $cf "    return Tcl_NewStringObj(s.c_str(), -1);"
     puts $cf "\}"
+    if {$db ne ""} {
+        puts $db "wrapped enum $nm as Get${nm}FromObj/Set${nm}AsObj"
+    }
 }
 
-proc gen_map {mf l} {
+proc gen_map {mf l db} {
     set tp [lindex [string trim $l] end]
     puts $mf "static std::map<std::string, $tp> ${tp}_map;"
     puts $mf "static std::map<$tp, std::string> ${tp}_refmap;"
@@ -477,9 +485,12 @@ proc gen_map {mf l} {
     puts $mf "    \}"
     puts $mf "    return Tcl_NewStringObj(${tp}_refmap\[ref\].c_str(), -1);"
     puts $mf "\}"
+    if {$db ne ""} {
+        puts $db "wrapped type $tp as Get${tp}FromObj/GetListOf${tp}FromObj/Set${tp}AsObj"
+    }
 }
 
-proc process-all {srcdir targetdir} {
+proc process-all {srcdir targetdir db} {
     set f [open [file join $srcdir llvmtcl-gen.inp] r]
     set ll [split [read $f] \n]
     close $f
@@ -494,9 +505,9 @@ proc process-all {srcdir targetdir} {
         switch -glob -- $l {
             "" - "//*" { continue }
             "rename *" { set rename([lindex $l 1]) [lindex $l 2] }
-            "enum *" { gen_enum $cf $l }
-            "typedef *" { gen_map $mf $l }
-            default { gen_api_call $cf $of $l }
+            "enum *" { gen_enum $cf $l $db }
+            "typedef *" { gen_map $mf $l $db }
+            default { gen_api_call $cf $of $l $db }
         }
     }
 
@@ -512,4 +523,4 @@ set targetdir [file normalize [if {[llength $argv] >= 1} {
     file join $srcdir generic generated
 }]]
 
-process-all $srcdir $targetdir
+process-all $srcdir $targetdir [lindex {{} stderr} [info exist env(CI)]]
