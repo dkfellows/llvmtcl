@@ -146,6 +146,9 @@ proc gen-result {rtp rnm l} {
         "char **" {
             return "Tcl_NewStringObj($rnm, -1)"
         }
+        "std::string" {
+            return "Tcl_NewStringObj($rnm.c_str(), -1)"
+        }
         "LLVMBool" -
         "bool" -
         "int" -
