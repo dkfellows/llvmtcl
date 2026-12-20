@@ -29,7 +29,7 @@ set arg0_3 [llvmtcl BuildStore $bld $arg0_1 $arg0_2]
 # Do add 10 in two steps to see the optimizer @ work
 
 # Add 6
-set arg0_4 [llvmtcl BuildLoad $bld $arg0_2 "arg0"]
+set arg0_4 [llvmtcl BuildLoad $bld [llvmtcl Int32Type] $arg0_2 "arg0"]
 set add6 [llvmtcl BuildAdd $bld $arg0_4 $c6 "add6"]
 
 # Add 4

@@ -524,8 +524,8 @@ namespace eval ::LLVM {
 	method le {leftValue rightValue {name ""}} {
 	    llvmtcl BuildICmp $b LLVMIntSLE $leftValue $rightValue $name
 	}
-	method load {var {name ""}} {
-	    llvmtcl BuildLoad $b $var $name
+	method load {type var {name ""}} {
+	    llvmtcl BuildLoad $b $type $var $name
 	}
 	method lshift {left right {name ""}} {
 	    llvmtcl BuildShl $b $left $right $name

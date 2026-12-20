@@ -23,7 +23,7 @@ tcltest::test api-1 {build an example with llvm C api wrapper and execute it} -b
     set arg0_3 [llvmtcl BuildStore $bld $arg0_1 $arg0_2]
     # Do add 10 in two steps to see the optimizer @ work
     # Add 6
-    set arg0_4 [llvmtcl BuildLoad $bld $arg0_2 "arg0"]
+    set arg0_4 [llvmtcl BuildLoad $bld [llvmtcl Int32Type] $arg0_2 "arg0"]
     set add6 [llvmtcl BuildAdd $bld $arg0_4 $c6 "add6"]
     # Add 4
     set add4 [llvmtcl BuildAdd $bld $add6 $c4 "add4"]
@@ -76,7 +76,7 @@ tcltest::test api-2 {build an example with llvm C api wrapper and execute it} -b
     set arg0_2 [llvmtcl BuildAlloca $bld [llvmtcl Int32Type] arg0]
     set arg0_3 [llvmtcl BuildStore $bld $arg0_1 $arg0_2]
     # Compare input < 2
-    set arg0_4 [llvmtcl BuildLoad $bld $arg0_2 "n"]
+    set arg0_4 [llvmtcl BuildLoad $bld [llvmtcl Int32Type] $arg0_2 "n"]
     set cc [llvmtcl BuildICmp $bld LLVMIntSLT $arg0_4 $two "cc"]
     # Branch
     llvmtcl BuildCondBr $bld $cc $exit_lt_2 $recurse
@@ -85,7 +85,7 @@ tcltest::test api-2 {build an example with llvm C api wrapper and execute it} -b
     llvmtcl BuildRet $bld $one
     # If >= 2, return n*fac(n-1)
     llvmtcl PositionBuilderAtEnd $bld $recurse
-    set arg0_5 [llvmtcl BuildLoad $bld $arg0_2 "n"]
+    set arg0_5 [llvmtcl BuildLoad $bld [llvmtcl Int32Type] $arg0_2 "n"]
     set arg0_minus_1 [llvmtcl BuildSub $bld $arg0_5 $one "arg0_minus_1"]
     set fc [llvmtcl BuildCall $bld $fac [list $arg0_minus_1] "rec"]
     set rt [llvmtcl BuildMul $bld $arg0_5 $fc "rt"]

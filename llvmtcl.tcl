@@ -188,7 +188,7 @@ namespace eval llvmtcl {
 		switch -exact -- $opcode {
 		    "loadScalar1" {
 			set var $vars([string range [lindex $l 2] 2 end])
-			push $bld [BuildLoad $bld $var ""]
+			push $bld [BuildLoad $bld [PointerType] $var ""]
 		    }
 		    "storeScalar1" {
 			set var_1 [top $bld $i32]
@@ -337,7 +337,7 @@ namespace eval llvmtcl {
 	set tspv [BuildAdd $bld $tspv [ConstInt [Int32Type] 1 0] "push"]
 	BuildStore $bld $tspv $tsp
     }
-    
+
     proc pop {bld valt} {
 	variable ts
 	variable tsp
@@ -352,7 +352,7 @@ namespace eval llvmtcl {
 	set rt [BuildLoad $bld $pc "pop"]
 	return $rt
     }
-    
+
     proc top {bld valt {offset 0}} {
 	variable ts
 	variable tsp
@@ -362,6 +362,6 @@ namespace eval llvmtcl {
 	set tsl [BuildGEP $bld $ts [list [ConstInt [Int32Type] 0 0] $tspv] "top"]
 	set valp [BuildLoad $bld $tsl "top"]
 	# Load value
-	return [BuildLoad $bld [BuildPointerCast $bld $valp [PointerType $valt 0] "top"] "top"]
+	return [BuildLoad $bld $valt $valp "top"]
     }
 }

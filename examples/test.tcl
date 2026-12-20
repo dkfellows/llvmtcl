@@ -27,7 +27,7 @@ set arg0_2 [llvmtcl BuildAlloca $bld [llvmtcl Int32Type] arg0]
 set arg0_3 [llvmtcl BuildStore $bld $arg0_1 $arg0_2]
 
 # Compare input < 2
-set arg0_4 [llvmtcl BuildLoad $bld $arg0_2 "n"]
+set arg0_4 [llvmtcl BuildLoad $bld [llvmtcl Int32Type] $arg0_2 "n"]
 set cc [llvmtcl BuildICmp $bld LLVMIntSLT $arg0_4 $two "cc"]
 
 # Branch
@@ -39,7 +39,7 @@ llvmtcl BuildRet $bld $one
 
 # If >= 2, return n*fac(n-1)
 llvmtcl PositionBuilderAtEnd $bld $recurse
-set arg0_5 [llvmtcl BuildLoad $bld $arg0_2 "n"]
+set arg0_5 [llvmtcl BuildLoad $bld [llvmtcl Int32Type] $arg0_2 "n"]
 set arg0_minus_1 [llvmtcl BuildSub $bld $arg0_5 $one "arg0_minus_1"]
 set fc [llvmtcl BuildCall $bld $fac [list $arg0_minus_1] "rec"]
 set rt [llvmtcl BuildMul $bld $arg0_5 $fc "rt"]
