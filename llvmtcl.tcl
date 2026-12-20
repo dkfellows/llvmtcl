@@ -1,13 +1,13 @@
 namespace eval llvmtcl {
-    namespace export *
+    namespace export {[A-Za-z]*}
     namespace ensemble create
     namespace eval DebugInfo {
 	namespace export *
 	namespace ensemble create
     }
 
-    proc OptimizeModule {m optimizeLevel} {
-	set pm [CreatePassManager]
+    proc _InitPassManagerBuilder {optimizeLevel type pm} {
+	puts stderr "WARNING: _InitPassManagerBuilder is broken"
 	set bld [PassManagerBuilderCreate]
 	PassManagerBuilderSetOptLevel $bld $optimizeLevel
 	PassManagerBuilderSetDisableUnrollLoops $bld [expr {$optimizeLevel == 0}]
@@ -15,21 +15,25 @@ namespace eval llvmtcl {
 	    PassManagerBuilderSetDisableUnrollLoops $bld 0
 	    PassManagerBuilderUseInlinerWithThreshold $bld [expr {$optimizeLevel > 2 ? 275 : 225 }]
 	}
-	PassManagerBuilderPopulateModulePassManager $bld $pm
+	PassManagerBuilderPopulate${type}PassManager $bld $pm
+    }
+
+    proc OptimizeModule {m optimizeLevel} {
+	set pm [CreatePassManager]
+	if 0 {
+	    # TODO: Replace with PassBuilder system...
+	    _InitPassManagerBuilder $optimizeLevel Module $pm
+	}
 	RunPassManager $pm $m
 	DisposePassManager $pm
     }
 
     proc OptimizeFunction {m f optimizeLevel} {
 	set fpm [CreateFunctionPassManagerForModule $m]
-	set bld [PassManagerBuilderCreate]
-	PassManagerBuilderSetOptLevel $bld $optimizeLevel
-	PassManagerBuilderSetDisableUnrollLoops $bld [expr {$optimizeLevel == 0}]
-	if {$optimizeLevel > 1} {
-	    PassManagerBuilderSetDisableUnrollLoops $bld 0
-	    PassManagerBuilderUseInlinerWithThreshold $bld [expr {$optimizeLevel > 2 ? 275 : 225 }]
+	if 0 {
+	    # TODO: Replace with PassBuilder system...
+	    _InitPassManagerBuilder $optimizeLevel Function $fpm
 	}
-	PassManagerBuilderPopulateFunctionPassManager $bld $fpm
 	InitializeFunctionPassManager $fpm
 	RunFunctionPassManager $fpm $f
 	FinalizeFunctionPassManager $fpm
