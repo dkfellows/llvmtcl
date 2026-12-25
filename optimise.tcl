@@ -352,10 +352,7 @@ namespace eval ::LLVM {
 	    llvmtcl DumpModule $module
 	}
 	method verify {} {
-	    lassign [llvmtcl VerifyModule $module LLVMReturnStatusAction] rt msg
-	    if {$rt} {
-		return -code error $msg
-	    }
+	    llvmtcl VerifyModule $module LLVMReturnStatusAction
 	}
 	method optimize {{rounds 1}} {
 	    for {set i 0} {$i < $rounds} {incr i} {

@@ -68,10 +68,7 @@ puts $f [llvmtcl DumpModule $m]
 close $f
 
 # Verify the module
-lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-if {$rt} {
-    error $msg
-}
+llvmtcl VerifyModule $m LLVMReturnStatusAction
 
 # Run the test function
 llvmtcl SetTarget $m X86

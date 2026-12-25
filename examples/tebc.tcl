@@ -83,7 +83,7 @@ llvmtcl InitializeNativeTarget
 # Create a module
 set m [llvmtcl ModuleCreateWithName "atest"]
 
-# Convert Tcl to llvmtcl 
+# Convert Tcl to llvmtcl
 foreach nm $procs {
     set func($nm) [llvmtcl Tcl2LLVM  $m $nm 1]
 }
@@ -98,10 +98,7 @@ puts $f [llvmtcl DumpModule $m]
 close $f
 
 # Verify the module
-lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-if {$rt} {
-    error $msg
-}
+llvmtcl VerifyModule $m LLVMReturnStatusAction
 
 # Optimize functions and module
 if {$optimize} {

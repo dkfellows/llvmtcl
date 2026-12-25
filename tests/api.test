@@ -31,10 +31,7 @@ tcltest::test api-1 {build an example with llvm C api wrapper and execute it} -b
     llvmtcl BuildRet $bld $add4
     # Show input
     # Verify the module
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} {
-	error $msg
-    }
+    llvmtcl VerifyModule $m LLVMReturnStatusAction
     # Execute
     llvmtcl SetTarget $m x86
     lassign [llvmtcl CreateExecutionEngineForModule $m] rt EE msg
@@ -100,10 +97,7 @@ tcltest::test api-2 {build an example with llvm C api wrapper and execute it} -b
     set rt [llvmtcl BuildCall $bld $ft $fac [list $ten] "rec"]
     llvmtcl BuildRet $bld $rt
     # Verify the module
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} {
-	error $msg
-    }
+    llvmtcl VerifyModule $m LLVMReturnStatusAction
     # Run the fac and fac10 functions
     llvmtcl SetTarget $m x86
     lassign [llvmtcl CreateExecutionEngineForModule $m] rt EE msg

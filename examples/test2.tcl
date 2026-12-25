@@ -43,10 +43,7 @@ puts "----- Input --------------------------------------------------"
 puts [llvmtcl DumpModule $m]
 
 # Verify the module
-lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-if {$rt} {
-    error $msg
-}
+llvmtcl VerifyModule $m LLVMReturnStatusAction
 
 # Execute
 llvmtcl SetTarget $m X86

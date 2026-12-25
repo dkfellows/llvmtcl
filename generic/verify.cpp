@@ -50,7 +50,7 @@ int VerifyFunction(
      * Perform verification
      */
 
-    std::string Messages;
+    std::string Messages {};
     llvm::raw_string_ostream MsgsOS(Messages);
     if (llvm::verifyFunction(*fun, &MsgsOS)) {
 	MsgsOS.flush();
@@ -105,27 +105,21 @@ int VerifyModule(
 	return TCL_ERROR;
 
     /*
-     * Perform verification
+     * Perform verification and convert result on error.
      */
 
-    std::string Messages;
+    std::string Messages {};
     llvm::raw_string_ostream MsgsOS(Messages);
     bool DebugInfoBroken = false, *debugInfo = nullptr;
     if (dbnonfatal)
 	debugInfo = &DebugInfoBroken;
-    bool failedVerification = llvm::verifyModule(*mod, &MsgsOS, debugInfo);
-    MsgsOS.flush();
-
-    /*
-     * Convert result; weird API for backward compatibility reasons.
-     */
-
-    TrimRight(Messages);
-    std::vector<tcl::value> result {
-	NewObj(failedVerification),
-	NewObj(Messages)
-    };
-    Tcl_SetObjResult(interp, NewObj(result));
+    // Returns false when module verified.
+    if (llvm::verifyModule(*mod, &MsgsOS, debugInfo)) {
+	MsgsOS.flush();
+	TrimRight(Messages);
+	Tcl_SetObjResult(interp, NewObj(Messages));
+	return TCL_ERROR;
+    }
     return TCL_OK;
 }
 
