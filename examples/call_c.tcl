@@ -34,7 +34,7 @@ llvmtcl BuildRet $bld $rt3
 
 # Verify the function
 puts [llvmtcl DumpModule $m]
-llvmtcl VerifyModule $m LLVMReturnStatusAction
+llvmtcl VerifyModule $m
 
 llvmtcl OptimizeFunction $m $wtest 3 $td
 llvmtcl OptimizeModule $m 3 $td

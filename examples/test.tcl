@@ -28,7 +28,7 @@ set arg0_3 [llvmtcl BuildStore $bld $arg0_1 $arg0_2]
 
 # Compare input < 2
 set arg0_4 [llvmtcl BuildLoad $bld [llvmtcl Int32Type] $arg0_2 "n"]
-set cc [llvmtcl BuildICmp $bld LLVMIntSLT $arg0_4 $two "cc"]
+set cc [llvmtcl BuildICmp $bld IntSLT $arg0_4 $two "cc"]
 
 # Branch
 llvmtcl BuildCondBr $bld $cc $exit_lt_2 $recurse
@@ -64,7 +64,7 @@ puts $f [llvmtcl DumpModule $m]
 close $f
 
 # Verify the module
-llvmtcl VerifyModule $m LLVMReturnStatusAction
+llvmtcl VerifyModule $m
 
 # Run the fac and fac10 functions
 llvmtcl SetTarget $m X86

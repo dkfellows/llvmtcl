@@ -30,7 +30,6 @@ proc gen-arg {fargtype n on fargsl l} {
         "LLVMIntPredicate" -
         "LLVMRealPredicate" -
         "LLVMLinkage" -
-        "LLVMVerifierFailureAction" -
         "LLVMAttribute" -
         "LLVMAtomicRMWBinOp" -
         "LLVMAtomicOrdering" {
@@ -125,7 +124,6 @@ proc gen-result {rtp rnm l} {
         "LLVMCallConv" -
         "LLVMOpcode" -
         "LLVMLinkage" -
-        "LLVMVerifierFailureAction" -
         "LLVMIntPredicate" -
         "LLVMRealPredicate" -
         "LLVMAttribute" -
@@ -294,7 +292,6 @@ proc gen_api_call {cf of l db} {
         "LLVMCallConv" -
         "LLVMOpcode" -
         "LLVMLinkage" -
-        "LLVMVerifierFailureAction" -
         "LLVMIntPredicate" -
         "LLVMRealPredicate" -
         "LLVMAttribute" -
@@ -397,7 +394,8 @@ proc gen_enum {cf l db} {
     puts $cf "    if (s2e.size() == 0) \{"
     foreach val $vals {
         set val [string trim $val]
-        puts $cf "        s2e\[\"$val\"\] = $val;"
+        regsub {^LLVM(\w+)} $val {\1} sval
+        puts $cf "        s2e\[\"$sval\"\] = $val;"
     }
     puts $cf "    \}"
     puts $cf "    std::string s = Tcl_GetStringFromObj(obj, 0);"
@@ -416,7 +414,8 @@ proc gen_enum {cf l db} {
     puts $cf "    if (e2s.size() == 0) \{"
     foreach val $vals {
         set val [string trim $val]
-        puts $cf "        e2s\[$val\] = \"$val\";"
+        regsub {^LLVM(\w+)} $val {\1} sval
+        puts $cf "        e2s\[$val\] = \"$sval\";"
     }
     puts $cf "    \}"
     puts $cf "    std::string s;"

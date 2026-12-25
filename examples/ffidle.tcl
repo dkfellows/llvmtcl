@@ -39,7 +39,7 @@ llvmtcl BuildRet $bld $c
 
 # Verify the module
 puts [llvmtcl DumpModule $m]
-llvmtcl VerifyModule $m LLVMReturnStatusAction
+llvmtcl VerifyModule $m
 
 # Optimize
 llvmtcl Optimize $m [list $wsin $pyth]

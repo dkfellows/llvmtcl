@@ -43,7 +43,7 @@ puts "----- Input --------------------------------------------------"
 puts [llvmtcl DumpModule $m]
 
 # Verify the module
-llvmtcl VerifyModule $m LLVMReturnStatusAction
+llvmtcl VerifyModule $m
 
 # Execute
 llvmtcl SetTarget $m X86

@@ -204,12 +204,12 @@ namespace eval llvmtcl {
         set unaryOp(uminus) BuildNeg
         set unaryOp(bitnot) BuildNot
 
-        set comparison(eq) LLVMIntEQ
-        set comparison(neq) LLVMIntNE
-        set comparison(lt) LLVMIntSLT
-        set comparison(gt) LLVMIntSGT
-        set comparison(le) LLVMIntSLE
-        set comparison(ge) LLVMIntGE
+        set comparison(eq) IntEQ
+        set comparison(neq) IntNE
+        set comparison(lt) IntSLT
+        set comparison(gt) IntSGT
+        set comparison(le) IntSLE
+        set comparison(ge) IntGE
 
         set done_done 0
         foreach l $dasm {
@@ -283,7 +283,7 @@ namespace eval llvmtcl {
                         if {[GetIntTypeWidth [TypeOf $top]] == 1} {
                             set cond $top
                         } else {
-                            set cond [BuildICmp $bld LLVMIntNE $top [ConstInt $i32 0 0] ""]
+                            set cond [BuildICmp $bld IntNE $top [ConstInt $i32 0 0] ""]
                         }
                         BuildCondBr $bld $cond $block($tgt) $block($ipath($pc))
                         set ends_with_jump($curr_block) 1
@@ -294,7 +294,7 @@ namespace eval llvmtcl {
                         if {[GetIntTypeWidth [TypeOf $top]] == 1} {
                             set cond $top
                         } else {
-                            set cond [BuildICmp $bld LLVMIntNE $top [ConstInt $i32 0 0] ""]
+                            set cond [BuildICmp $bld IntNE $top [ConstInt $i32 0 0] ""]
                         }
                         BuildCondBr $bld $cond $block($ipath($pc)) $block($tgt)
                         set ends_with_jump($curr_block) 1

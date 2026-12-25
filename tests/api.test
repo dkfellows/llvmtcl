@@ -32,7 +32,7 @@ tcltest::test api-1 {build an example with llvm C api wrapper and execute it} -b
     llvmtcl BuildRet $bld $add4
     # Show input
     # Verify the module
-    llvmtcl VerifyModule $m LLVMReturnStatusAction
+    llvmtcl VerifyModule $m
     # Execute
     llvmtcl SetTarget $m x86
     lassign [llvmtcl CreateExecutionEngineForModule $m] rt EE msg
@@ -76,7 +76,7 @@ tcltest::test api-2 {build an example with llvm C api wrapper and execute it} -b
     set arg0_3 [llvmtcl BuildStore $bld $arg0_1 $arg0_2]
     # Compare input < 2
     set arg0_4 [llvmtcl BuildLoad $bld $i32 $arg0_2 "n"]
-    set cc [llvmtcl BuildICmp $bld LLVMIntSLT $arg0_4 $two "cc"]
+    set cc [llvmtcl BuildICmp $bld IntSLT $arg0_4 $two "cc"]
     # Branch
     llvmtcl BuildCondBr $bld $cc $exit_lt_2 $recurse
     # If n < 2, return 1
@@ -99,7 +99,7 @@ tcltest::test api-2 {build an example with llvm C api wrapper and execute it} -b
     set rt [llvmtcl BuildCall $bld $fact $fac [list $ten] "rec"]
     llvmtcl BuildRet $bld $rt
     # Verify the module
-    llvmtcl VerifyModule $m LLVMReturnStatusAction
+    llvmtcl VerifyModule $m
     # Run the fac and fac10 functions
     llvmtcl SetTarget $m x86
     lassign [llvmtcl CreateExecutionEngineForModule $m] rt EE msg

@@ -37,8 +37,8 @@ int VerifyFunction(
      * Parse arguments (ignored argument supports old API)
      */
 
-    if (objc < 2 || objc > 3) {
-	Tcl_WrongNumArgs(interp, 1, objv, "Fn ?ignored?");
+    if (objc != 2) {
+	Tcl_WrongNumArgs(interp, 1, objv, "Fn");
 	return TCL_ERROR;
     }
     llvm::Function *fun;
@@ -89,9 +89,9 @@ int VerifyModule(
      * Parse arguments
      */
 
-    if (objc < 2 || objc > 4) {
+    if (objc < 2 || objc > 3) {
 	Tcl_WrongNumArgs(interp, 1, objv,
-		"Module ?ignored? ?debugInfoFailuresNonfatal?");
+		"Module ?debugInfoFailuresNonfatal?");
 	return TCL_ERROR;
     }
     llvm::Module *mod;
@@ -100,8 +100,8 @@ int VerifyModule(
     int dbnonfatal = 0;		/* Whether to report Debug Info failures as
 				 * non-fatal problems; by default, they fail
 				 * the verification entirely. */
-    if ((objc > 3)
-	    && Tcl_GetBooleanFromObj(interp, objv[3], &dbnonfatal) != TCL_OK)
+    if ((objc > 2)
+	    && Tcl_GetBooleanFromObj(interp, objv[2], &dbnonfatal) != TCL_OK)
 	return TCL_ERROR;
 
     /*

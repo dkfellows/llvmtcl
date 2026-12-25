@@ -352,7 +352,7 @@ namespace eval ::LLVM {
 	    llvmtcl DumpModule $module
 	}
 	method verify {} {
-	    llvmtcl VerifyModule $module LLVMReturnStatusAction
+	    llvmtcl VerifyModule $module
 	}
 	method optimize {{rounds 1}} {
 	    for {set i 0} {$i < $rounds} {incr i} {
@@ -495,6 +495,7 @@ namespace eval ::LLVM {
 	    llvmtcl BuildBr $b $target
 	}
 	method call {function arguments {name ""}} {
+	    # FIXME: Needs type
 	    llvmtcl BuildCall $b $function $arguments $name
 	}
 	method condBr {cond true false} {
@@ -504,22 +505,22 @@ namespace eval ::LLVM {
 	    llvmtcl BuildSDiv $b $left $right $name
 	}
 	method eq {leftValue rightValue {name ""}} {
-	    llvmtcl BuildICmp $b LLVMIntEQ $leftValue $rightValue $name
+	    llvmtcl BuildICmp $b IntEQ $leftValue $rightValue $name
 	}
 	method ge {leftValue rightValue {name ""}} {
-	    llvmtcl BuildICmp $b LLVMIntSGE $leftValue $rightValue $name
+	    llvmtcl BuildICmp $b IntSGE $leftValue $rightValue $name
 	}
 	method getelementptr {var indices {name ""}} {
 	    llvmtcl BuildGEP $b $var $indices $name
 	}
 	method gt {leftValue rightValue {name ""}} {
-	    llvmtcl BuildICmp $b LLVMIntSGT $leftValue $rightValue $name
+	    llvmtcl BuildICmp $b IntSGT $leftValue $rightValue $name
 	}
 	method intCast {value type {name ""}} {
 	    llvmtcl BuildIntCast $b $value $type $name
 	}
 	method le {leftValue rightValue {name ""}} {
-	    llvmtcl BuildICmp $b LLVMIntSLE $leftValue $rightValue $name
+	    llvmtcl BuildICmp $b IntSLE $leftValue $rightValue $name
 	}
 	method load {type var {name ""}} {
 	    llvmtcl BuildLoad $b $type $var $name
@@ -528,7 +529,7 @@ namespace eval ::LLVM {
 	    llvmtcl BuildShl $b $left $right $name
 	}
 	method lt {leftValue rightValue {name ""}} {
-	    llvmtcl BuildICmp $b LLVMIntSLT $leftValue $rightValue $name
+	    llvmtcl BuildICmp $b IntSLT $leftValue $rightValue $name
 	}
 	method mod {left right {name ""}} {
 	    llvmtcl BuildSRem $b $left $right $name
@@ -537,7 +538,7 @@ namespace eval ::LLVM {
 	    llvmtcl BuildMul $b $left $right $name
 	}
 	method neq {leftValue rightValue {name ""}} {
-	    llvmtcl BuildICmp $b LLVMIntNE $leftValue $rightValue $name
+	    llvmtcl BuildICmp $b IntNE $leftValue $rightValue $name
 	}
 	method pointerCast {value type {name ""}} {
 	    llvmtcl BuildPointerCast $b $value $type $name

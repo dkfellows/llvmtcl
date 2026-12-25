@@ -98,7 +98,7 @@ puts $f [llvmtcl DumpModule $m]
 close $f
 
 # Verify the module
-llvmtcl VerifyModule $m LLVMReturnStatusAction
+llvmtcl VerifyModule $m
 
 # Optimize functions and module
 if {$optimize} {
