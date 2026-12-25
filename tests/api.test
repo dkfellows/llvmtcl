@@ -87,7 +87,7 @@ tcltest::test api-2 {build an example with llvm C api wrapper and execute it} -b
     llvmtcl PositionBuilderAtEnd $bld $recurse
     set arg0_5 [llvmtcl BuildLoad $bld [llvmtcl Int32Type] $arg0_2 "n"]
     set arg0_minus_1 [llvmtcl BuildSub $bld $arg0_5 $one "arg0_minus_1"]
-    set fc [llvmtcl BuildCall $bld $fac [list $arg0_minus_1] "rec"]
+    set fc [llvmtcl BuildCall $bld $ft $fac [list $arg0_minus_1] "rec"]
     set rt [llvmtcl BuildMul $bld $arg0_5 $fc "rt"]
     llvmtcl BuildRet $bld $rt
     # Done
@@ -97,7 +97,7 @@ tcltest::test api-2 {build an example with llvm C api wrapper and execute it} -b
     set ten [llvmtcl ConstInt [llvmtcl Int32Type] 10 0]
     set main [llvmtcl AppendBasicBlock $fac10 main]
     llvmtcl PositionBuilderAtEnd $bld $main
-    set rt [llvmtcl BuildCall $bld $fac [list $ten] "rec"]
+    set rt [llvmtcl BuildCall $bld $ft $fac [list $ten] "rec"]
     llvmtcl BuildRet $bld $rt
     # Verify the module
     lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg

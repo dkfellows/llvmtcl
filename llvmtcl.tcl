@@ -100,7 +100,7 @@ namespace eval llvmtcl {
             set stackLoc [BuildGEP $bld $at $stack [list $constants(0) $tspv] "pop"]
             set valp [BuildLoad $bld [PointerType $valt 0] $stackLoc "pop"]
             # Load value
-            return [BuildLoad $bld $valt $pc "pop"]
+            return [BuildLoad $bld $valt $valp "pop"]
         }
         method top {valt {offset 0}} {
             # Get location from stack
