@@ -59,6 +59,7 @@ tcltest::test api-2 {build an example with llvm C api wrapper and execute it} -b
     # Create a module and builder
     set m [llvmtcl ModuleCreateWithName "testmodule"]
     set bld [llvmtcl CreateBuilder]
+
     # Create a function with an int32 argument returning an int32
     set fact [llvmtcl FunctionType $i32 [list $i32] 0]
     set fac [llvmtcl AddFunction $m "fac" $fact]
@@ -90,16 +91,19 @@ tcltest::test api-2 {build an example with llvm C api wrapper and execute it} -b
     set rt [llvmtcl BuildMul $bld $arg0_5 $fc "rt"]
     llvmtcl BuildRet $bld $rt
     # Done
+
     # Create function returning fac(10)
-    set ft [llvmtcl FunctionType $i32 [list] 0]
-    set fac10 [llvmtcl AddFunction $m "fac10" $ft]
+    set fac10t [llvmtcl FunctionType $i32 [list] 0]
+    set fac10 [llvmtcl AddFunction $m "fac10" $fac10t]
     set ten [llvmtcl ConstInt $i32 10 0]
     set main [llvmtcl AppendBasicBlock $fac10 main]
     llvmtcl PositionBuilderAtEnd $bld $main
     set rt [llvmtcl BuildCall $bld $fact $fac [list $ten] "rec"]
     llvmtcl BuildRet $bld $rt
+
     # Verify the module
     llvmtcl VerifyModule $m
+
     # Run the fac and fac10 functions
     llvmtcl SetTarget $m x86
     lassign [llvmtcl CreateExecutionEngineForModule $m] rt EE msg
@@ -109,12 +113,14 @@ tcltest::test api-2 {build an example with llvm C api wrapper and execute it} -b
     lappend result [llvmtcl GenericValueToInt $res 0]
     set res [llvmtcl RunFunction $EE $fac10 {}]
     lappend result [llvmtcl GenericValueToInt $res 0]
+
     # Optimize functions and module
     for {set t 0} {$t < 10} {incr t} {
 	llvmtcl OptimizeFunction $m $fac 3
 	llvmtcl OptimizeFunction $m $fac10 3
 	llvmtcl OptimizeModule $m 3
     }
+
     set res [llvmtcl RunFunction $EE $fac $i]
     lappend result [llvmtcl GenericValueToInt $res 0]
     set res [llvmtcl RunFunction $EE $fac10 {}]

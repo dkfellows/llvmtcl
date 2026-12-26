@@ -113,10 +113,43 @@ namespace eval llvmtcl {
         }
     }
 
+    variable binaryOp
+    array set binaryOp {
+        bitor BuildXor
+        bitxor BuildOr
+        bitand BuildAnd
+        lshift BuildShl
+        rshift BuildAShr
+        add BuildAdd
+        sub BuildSub
+        mult BuildMul
+        div BuildSDiv
+        mod BuildSRem
+    }
+
+    variable unaryOp
+    array set unaryOp {
+        uminus BuildNeg
+        bitnot BuildNot
+    }
+
+    variable comparison
+    array set comparison {
+        eq IntEQ
+        neq IntNE
+        lt IntSLT
+        gt IntSGT
+        le IntSLE
+        ge IntGE
+    }
+
     proc Tcl2LLVM {m procName {functionDeclarationOnly 0}} {
         # TODO: Fix for 9.0 and later
         variable funcar
         variable utils_added
+        variable binaryOp
+        variable unaryOp
+        variable comparison
 
         set i32 [Int32Type]
         set ptr [PointerType $i32 0]
@@ -125,15 +158,18 @@ namespace eval llvmtcl {
             AddTcl2LLVMUtils $m
         }
         # Disassemble the proc
-        set dasm [split [tcl::unsupported::disassemble proc $procName] \n]
+        set dasm [tcl::unsupported::getbytecode proc $procName]
+        set VARIABLES [dict get $dasm variables]
+        set INSTRUCTIONS [dict get $dasm instructions]
+        set LITERALS [dict get $dasm literals]
+
         # Create builder
         set bld [CreateBuilder]
         # Create function
         if {![info exists funcar($m,$procName)]} {
             set argl {}
-            foreach l $dasm {
-                set l [string trim $l]
-                if {[regexp {slot \d+, .*arg, \"} $l]} {
+            foreach varinfo $VARIABLES {
+                if {"arg" in [lindex $varinfo 0]} {
                     lappend argl $i32
                 }
             }
@@ -148,26 +184,26 @@ namespace eval llvmtcl {
         # Create basic blocks
         set block(0) [AppendBasicBlock $func "block0"]
         set next_is_ipath -1
-        foreach l $dasm {
-            set l [string trim $l]
-            if {![string match "(*" $l]} { continue }
-            set opcode [lindex $l 1]
+        foreach {pc instruction} $INSTRUCTIONS {
+            set opcode [lindex $instruction 0]
             if {$next_is_ipath >= 0} {
-                regexp {\((\d+)\) } $l -> pc
                 if {![info exists block($pc)]} {
                     set block($pc) [AppendBasicBlock $func "block$pc"]
                 }
                 set ipath($next_is_ipath) $pc
                 set next_is_ipath -1
             }
-            if {[string match "jump*1" $opcode] || [string match "jump*4" $opcode] || [string match "startCommand" $opcode]} {
-                # (pc) opcode offset
-                regexp {\((\d+)\) (jump\S*[14]|startCommand) (\+*\-*\d+)} $l -> pc cmd offset
-                set tgt [expr {$pc + $offset}]
-                if {![info exists block($tgt)]} {
-                    set block($tgt) [AppendBasicBlock $func "block$tgt"]
+            switch -glob -- $opcode {
+                jump*1 - jump*4 - startCommand {
+                    lassign [lindex $instruction 1] operandType tgt
+                    if {$operandType ne "pc"} {
+                        error "unexpected operand in jump"
+                    }
+                    if {![info exists block($tgt)]} {
+                        set block($tgt) [AppendBasicBlock $func "block$tgt"]
+                    }
+                    set next_is_ipath $pc
                 }
-                set next_is_ipath $pc
             }
         }
         PositionBuilderAtEnd $bld $block(0)
@@ -176,47 +212,24 @@ namespace eval llvmtcl {
         set stack [Stack new $bld]
         # Load arguments into llvm, allocate space for slots
         set n 0
-        foreach l $dasm {
-            set l [string trim $l]
-            if {[regexp {slot \d+, .*arg, \"} $l]} {
+        foreach varinfo $VARIABLES {
+            lassign $varinfo flags name
+            if {"arg" in $flags} {
                 set arg_1 [GetParam $func $n]
                 set arg_2 [BuildAlloca $bld $i32 ""]
                 BuildStore $bld $arg_1 $arg_2
                 set vars($n) $arg_2
                 incr n
-            } elseif {[string match "slot *" $l]} {
+            } elseif {"scalar" in $flags} {
                 set arg_2 [BuildAlloca $bld $i32 ""]
                 set vars($n) $arg_2
+                incr n
             }
         }
         # Convert Tcl parse output
-        set binaryOp(bitor) BuildXor
-        set binaryOp(bitxor) BuildOr
-        set binaryOp(bitand) BuildAnd
-        set binaryOp(lshift) BuildShl
-        set binaryOp(rshift) BuildAShr
-        set binaryOp(add) BuildAdd
-        set binaryOp(sub) BuildSub
-        set binaryOp(mult) BuildMul
-        set binaryOp(div) BuildSDiv
-        set binaryOp(mod) BuildSRem
-
-        set unaryOp(uminus) BuildNeg
-        set unaryOp(bitnot) BuildNot
-
-        set comparison(eq) IntEQ
-        set comparison(neq) IntNE
-        set comparison(lt) IntSLT
-        set comparison(gt) IntSGT
-        set comparison(le) IntSLE
-        set comparison(ge) IntGE
-
         set done_done 0
-        foreach l $dasm {
-            #puts $l
-            set l [string trim $l]
-            if {![string match "(*" $l]} { continue }
-            regexp {\((\d+)\) (\S+)} $l -> pc opcode
+        foreach {pc instruction} $INSTRUCTIONS {
+            set opcode [lindex $instruction 0]
             if {[info exists block($pc)]} {
                 PositionBuilderAtEnd $bld $block($pc)
                 set curr_block $block($pc)
@@ -224,10 +237,6 @@ namespace eval llvmtcl {
             }
             set ends_with_jump($curr_block) 0
             unset -nocomplain tgt
-            if {[string match "jump*1" $opcode] || [string match "jump*4" $opcode] || [string match "startCommand" $opcode]} {
-                regexp {\(\d+\) (?:jump\S*[14]|startCommand) (\+*\-*\d+)} $l -> offset
-                set tgt [expr {$pc + $offset}]
-            }
             if {[info exists unaryOp($opcode)]} {
                 $stack push [$unaryOp($opcode) $bld [$stack pop $i32] ""]
             } elseif {[info exists binaryOp($opcode)]} {
@@ -241,12 +250,12 @@ namespace eval llvmtcl {
             } else {
                 switch -exact -- $opcode {
                     "loadScalar1" {
-                        set var $vars([string range [lindex $l 2] 2 end])
-                        $stack push [BuildLoad $bld $ptr $var ""]
+                        set idx [string trimleft [lindex $instruction 1] %]
+                        $stack push [BuildLoad $bld $ptr $vars($idx) ""]
                     }
                     "storeScalar1" {
                         set var_1 [$stack top $i32]
-                        set idx [string range [lindex $l 2] 2 end]
+                        set idx [string trimleft [lindex $instruction 1] %]
                         if {[info exists vars($idx)]} {
                             set var_2 $vars($idx)
                         } else {
@@ -256,18 +265,21 @@ namespace eval llvmtcl {
                         set vars($idx) $var_2
                     }
                     "incrScalar1" {
-                        set var $vars([string range [lindex $l 2] 2 end])
+                        set idx [string trimleft [lindex $instruction 1] %]
+                        set var $vars($idx)
                         BuildStore $bld [BuildAdd $bld [BuildLoad $bld $i32 $var ""] [$stack top $i32] ""] $var
                     }
                     "incrScalar1Imm" {
-                        set var $vars([string range [lindex $l 2] 2 end])
-                        set i [lindex $l 3]
+                        set idx [string trimleft [lindex $instruction 1] %]
+                        set var $vars($idx)
+                        set i [lindex $instruction 2]
                         set s [BuildAdd $bld [BuildLoad $bld $i32 $var ""] [ConstInt $i32 $i 0] ""]
                         $stack push $s
                         BuildStore $bld $s $var
                     }
                     "push1" {
-                        set tval [lindex $l 4]
+                        set idx [string trimleft [lindex $instruction 1] @]
+                        set tval [lindex $LITERALS $idx]
                         if {[string is integer -strict $tval]} {
                             set val [ConstInt $i32 $tval 0]
                         } elseif {[info exists funcar($m,$tval)]} {
@@ -279,6 +291,7 @@ namespace eval llvmtcl {
                     }
                     "jumpTrue4" -
                     "jumpTrue1" {
+                        set tgt [lindex $instruction 1 1]
                         set top [$stack pop $i32]
                         if {[GetIntTypeWidth [TypeOf $top]] == 1} {
                             set cond $top
@@ -290,6 +303,7 @@ namespace eval llvmtcl {
                     }
                     "jumpFalse4" -
                     "jumpFalse1" {
+                        set tgt [lindex $instruction 1 1]
                         set top [$stack pop $i32]
                         if {[GetIntTypeWidth [TypeOf $top]] == 1} {
                             set cond $top
@@ -303,14 +317,17 @@ namespace eval llvmtcl {
                         $stack push [$stack pop $i32]
                     }
                     "startCommand" {
+                        set tgt [lindex $instruction 1 1]
+                        # Otherwise do nothing...
                     }
                     "jump4" -
                     "jump1" {
+                        set tgt [lindex $instruction 1 1]
                         BuildBr $bld $block($tgt)
                         set ends_with_jump($curr_block) 1
                     }
                     "invokeStk1" {
-                        set objc [lindex $l 2]
+                        set objc [lindex $instruction 1]
                         set objv {}
                         set argl {}
                         for {set i 0} {$i < ($objc-1)} {incr i} {
@@ -334,16 +351,17 @@ namespace eval llvmtcl {
                     "nop" {
                     }
                     default {
-                        error "unknown bytecode '$opcode' in '$l'"
+                        error "unknown bytecode '$opcode' in '$instruction'"
                     }
                 }
             }
         }
         # Set increment paths
+        set maxpc [lindex $INSTRUCTIONS end-1]
         foreach {pc b} [array get block] {
-            PositionBuilderAtEnd $bld $block($pc)
-            if {![info exists ends_with_jump($block($pc))] || !$ends_with_jump($block($pc))} {
-                for {set tpc [expr {int($pc) + 1}]} {$tpc < 1000} {incr tpc} {
+            PositionBuilderAtEnd $bld $b
+            if {![info exists ends_with_jump($b)] || !$ends_with_jump($b)} {
+                for {set tpc [expr {int($pc) + 1}]} {$tpc <= $maxpc} {incr tpc} {
                     if {[info exists block($tpc)]} {
                         BuildBr $bld $block($tpc)
                         break
