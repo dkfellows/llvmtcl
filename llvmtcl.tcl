@@ -159,21 +159,17 @@ namespace eval llvmtcl {
         }
         # Disassemble the proc
         set dasm [tcl::unsupported::getbytecode proc $procName]
-        set VARIABLES [dict get $dasm variables]
-        set INSTRUCTIONS [dict get $dasm instructions]
-        set LITERALS [dict get $dasm literals]
-        set AUX [dict get $dasm auxiliary]
+        dict update dasm \
+            variables VARS instructions INSTS literals LITS auxiliary AUX {}
 
         # Create builder
         set bld [CreateBuilder]
         # Create function
         if {![info exists funcar($m,$procName)]} {
-            set argl {}
-            foreach varinfo $VARIABLES {
-                if {"arg" in [lindex $varinfo 0]} {
-                    lappend argl $i32
-                }
-            }
+            set argl [lmap varinfo $VARS {
+                if {"arg" ni [lindex $varinfo 0]} continue
+                set i32
+            }]
             set ft [FunctionType $i32 $argl 0]
             set func [AddFunction $m $procName $ft]
             set funcar($m,$procName) $func
@@ -185,7 +181,7 @@ namespace eval llvmtcl {
         # Create basic blocks
         set block(0) [AppendBasicBlock $func "block0"]
         set next_is_ipath -1
-        foreach {pc instruction} $INSTRUCTIONS {
+        foreach {pc instruction} $INSTS {
             set opcode [lindex $instruction 0]
             if {$next_is_ipath >= 0} {
                 if {![info exists block($pc)]} {
@@ -223,7 +219,7 @@ namespace eval llvmtcl {
         set stack [Stack new $bld]
         # Load arguments into llvm, allocate space for slots
         set n 0
-        foreach varinfo $VARIABLES {
+        foreach varinfo $VARS {
             lassign $varinfo flags name
             if {"arg" in $flags} {
                 set arg_1 [GetParam $func $n]
@@ -235,11 +231,14 @@ namespace eval llvmtcl {
                 set arg_2 [BuildAlloca $bld $i32 ""]
                 set vars($n) $arg_2
                 incr n
+            } else {
+                # Other types of variable aren't handled...
+                error "Unhandled variable type for '$name'"
             }
         }
         # Convert Tcl parse output
         set done_done 0
-        foreach {pc instruction} $INSTRUCTIONS {
+        foreach {pc instruction} $INSTS {
             set opcode [lindex $instruction 0]
             if {[info exists block($pc)]} {
                 PositionBuilderAtEnd $bld $block($pc)
@@ -290,7 +289,7 @@ namespace eval llvmtcl {
                     }
                     "push" - "push1" - "push4" {
                         set idx [string trimleft [lindex $instruction 1] @]
-                        set tval [lindex $LITERALS $idx]
+                        set tval [lindex $LITS $idx]
                         if {[string is integer -strict $tval]} {
                             set val [ConstInt $i32 $tval 0]
                         } elseif {[info exists funcar($m,$tval)]} {
@@ -374,7 +373,7 @@ namespace eval llvmtcl {
             }
         }
         # Set increment paths
-        set maxpc [lindex $INSTRUCTIONS end-1]
+        set maxpc [lindex $INSTS end-1]
         foreach {pc b} [array get block] {
             PositionBuilderAtEnd $bld $b
             if {![info exists ends_with_jump($b)] || !$ends_with_jump($b)} {
