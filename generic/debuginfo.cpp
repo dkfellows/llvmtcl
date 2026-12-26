@@ -11,6 +11,7 @@
 
 #include "tcl.h"
 #include <map>
+#include <llvm/TargetParser/Host.h>
 #include "llvm/IR/DIBuilder.h"
 #include "llvm-c/Core.h"
 #include "llvmtcl.h"
@@ -191,6 +192,8 @@ CreateDebugBuilder(
      *
      * Where is this documented? In a presentation of all places...
      * https://llvm.org/devmtg/2014-10/Slides/Christopher-DebugInfoTutorial.pdf
+     * Also (though basically undescribed):
+     * https://llvm.org/docs/tutorial/MyFirstLanguageFrontend/LangImpl09.html
      */
     if (addGlobalMeta) {
 	module->addModuleFlag(Module::Warning, "Debug Info Version",

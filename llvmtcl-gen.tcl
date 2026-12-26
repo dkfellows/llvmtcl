@@ -1,80 +1,249 @@
-package require Tcl 8.5
+package require Tcl 8.6-
 
-proc gen_api_call {cf of l} {
+proc gen-arg {fargtype n on fargsl l} {
+    switch -exact -- $fargtype {
+        "LLVMExecutionEngineRef" -
+        "LLVMBuilderRef" -
+        "LLVMContextRef" -
+        "LLVMGenericValueRef" -
+        "LLVMValueRef" -
+        "LLVMTargetDataRef" -
+        "LLVMBasicBlockRef" -
+        "LLVMTypeHandleRef" -
+        "LLVMTypeRef" -
+        "LLVMUseRef" -
+        "LLVMPassManagerRef" -
+        "LLVMPassManagerBuilderRef" -
+        "LLVMTargetDataRef" -
+        "LLVMTargetMachineRef" -
+        "LLVMModuleRef" {
+            return "
+    $fargtype arg$n = 0;
+    if (Get${fargtype}FromObj(interp, objv\[$on\], arg$n) != TCL_OK)
+        return TCL_ERROR;
+"
+        }
+        "LLVMTypeKind" -
+        "LLVMOpcode" -
+        "LLVMVisibility" -
+        "LLVMCallConv" -
+        "LLVMIntPredicate" -
+        "LLVMRealPredicate" -
+        "LLVMLinkage" -
+        "LLVMAttribute" -
+        "LLVMAtomicRMWBinOp" -
+        "LLVMAtomicOrdering" {
+            return "
+    $fargtype arg$n;
+    if (Get${fargtype}FromObj(interp, objv\[$on\], arg$n) != TCL_OK)
+        return TCL_ERROR;
+"
+        }
+        "LLVMGenericValueRef *" -
+        "LLVMValueRef *" -
+        "LLVMTypeRef *" {
+            if {[lindex $fargsl [expr {$n*2}]] ne "unsigned"} {
+                error "Unknown type '$fargtype' in '$l'"
+            }
+            set lister "GetListOf[string trim $fargtype { *}]FromObj"
+            upvar 1 skip_next skip_next delete_args delete_args
+            set skip_next 1
+            lappend delete_args $n
+            return "
+    int iarg[expr {$n+1}] = 0;
+    $fargtype arg$n = 0;
+    if (${lister} (interp, objv\[$on\], arg$n, iarg[expr {$n+1}]) != TCL_OK)
+        return TCL_ERROR;
+    unsigned arg[expr {$n+1}] = (unsigned)iarg[expr {$n+1}];
+"
+        }
+        "std::string" -
+        "const char *" {
+            return "
+    std::string arg$n = Tcl_GetStringFromObj(objv\[$on\], 0);
+"
+        }
+        "LLVMBool" -
+        "bool" -
+        "int" {
+            return "
+    int arg$n = 0;
+    if (Tcl_GetIntFromObj(interp, objv\[$on\], &arg$n) != TCL_OK)
+        return TCL_ERROR;
+"
+        }
+        "uint8_t" -
+        "unsigned" {
+            return "
+    int iarg$n = 0;
+    if (Tcl_GetIntFromObj(interp, objv\[$on\], &iarg$n) != TCL_OK)
+        return TCL_ERROR;
+    $fargtype arg$n = ($fargtype)iarg$n;
+"
+        }
+        "long long" {
+            return "
+    Tcl_WideInt iarg$n = 0;
+    if (Tcl_GetWideIntFromObj(interp, objv\[$on\], &arg$n) != TCL_OK)
+        return TCL_ERROR;
+    long long arg$n = (long long)iarg$n;
+"
+        }
+        "unsigned long long" {
+            return "
+    Tcl_WideInt iarg$n = 0;
+    if (Tcl_GetWideIntFromObj(interp, objv\[$on\], &iarg$n) != TCL_OK)
+        return TCL_ERROR;
+    unsigned long long arg$n = (unsigned long long)iarg$n;
+"
+        }
+        "double" {
+            return "
+    double arg$n = 0;
+    if (Tcl_GetDoubleFromObj(interp, objv\[$on\], &arg$n) != TCL_OK)
+        return TCL_ERROR;
+"
+        }
+        "void" {
+            return ""
+        }
+        default {
+            error "Unknown type '$fargtype' in '$l'"
+        }
+    }
+}
+proc gen-result {rtp rnm l} {
+    switch -exact -- $rtp {
+        "LLVMBuilderRef" -
+        "LLVMContextRef" -
+        "LLVMBasicBlockRef" -
+        "LLVMValueRef" -
+        "LLVMTargetDataRef" -
+        "LLVMTypeKind" -
+        "LLVMVisibility" -
+        "LLVMCallConv" -
+        "LLVMOpcode" -
+        "LLVMLinkage" -
+        "LLVMIntPredicate" -
+        "LLVMRealPredicate" -
+        "LLVMAttribute" -
+        "LLVMTypeHandleRef" -
+        "LLVMTypeRef" -
+        "LLVMPassManagerRef" -
+        "LLVMPassManagerBuilderRef" -
+        "LLVMTargetDatRef" -
+        "LLVMTargetMachineRef" -
+        "LLVMUseRef" -
+        "LLVMGenericValueRef" -
+        "LLVMModuleRef" {
+            return "Set${rtp}AsObj(interp, $rnm)"
+        }
+        "LLVMExecutionEngineRef *" {
+            return "Set[string trim $rtp { *}]AsObj(interp, $rnm)"
+        }
+        "char **" {
+            return "Tcl_NewStringObj($rnm, -1)"
+        }
+        "std::string" {
+            return "Tcl_NewStringObj($rnm.c_str(), -1)"
+        }
+        "LLVMBool" -
+        "bool" -
+        "int" -
+        "unsigned" {
+            return "Tcl_NewIntObj($rnm)"
+        }
+        "long long" -
+        "unsigned long long" {
+            return "Tcl_NewWideIntObj((Tcl_WideInt)$rnm)"
+        }
+        "double" {
+            return "Tcl_NewDoubleObj($rnm)"
+        }
+        "void" {
+            return "";
+        }
+        default {
+            error "Unknown return type '$rtp' for '$rnm' in '$l'"
+        }
+    }
+}
+proc gen_api_call {cf of l db} {
     lassign [split $l "("] rtnm fargs
     set rtnm [string trim $rtnm]
     set fargs [string trim $fargs]
     set rt [join [lrange [split $rtnm] 0 end-1] " "]
     set nm [lindex [split $rtnm] end]
     set fargs [string range $fargs 0 [expr {[string first ")" $fargs]-1}]]
+    set wrappedName $nm
     puts $cf "int ${nm}ObjCmd(ClientData clientData, Tcl_Interp* interp, int objc, Tcl_Obj* const objv\[\]) \{"
     set fargsl {}
     if {[string trim $fargs] ne "void"} {
-	foreach farg [split $fargs ,] {
-	    set farg [string trim $farg]
-	    # Last part is name of argument, unless there is only one part.
-	    if {[llength $farg] == 1} {
-		set fargtype $farg
-		set fargname ""
-	    } elseif {[set idx [string last "*" $farg]] >= 0} {
-		set fargtype [string range [split $farg] 0 $idx]
-		set fargname [string range [split $farg] [expr {$idx+1}] end]
-	    } else {
-		set fargtype [lrange [split $farg] 0 end-1]
-		set fargname [lindex [split $farg] end]
-	    }
-	    lappend fargsl $fargtype $fargname
-	}
+        foreach farg [split $fargs ,] {
+            set farg [string trim $farg]
+            # Last part is name of argument, unless there is only one part.
+            if {[llength $farg] == 1} {
+                set fargtype $farg
+                set fargname ""
+            } elseif {[set idx [string last "*" $farg]] >= 0} {
+                set fargtype [string range [split $farg] 0 $idx]
+                set fargname [string range [split $farg] [expr {$idx+1}] end]
+            } else {
+                set fargtype [lrange [split $farg] 0 end-1]
+                set fargname [lindex [split $farg] end]
+            }
+            lappend fargsl $fargtype $fargname
+        }
     }
     # Group types
     set pointer_types {
-	"LLVMValueRef *" "LLVMTypeRef *" "LLVMGenericValueRef *"
+        "LLVMValueRef *" "LLVMTypeRef *" "LLVMGenericValueRef *"
     }
     # Check number of arguments
     set n 2
     set an 1
     set skip_next 0
     foreach {fargtype fargname} $fargsl {
-	if {[string match "Out*" $fargname]} {
-	    # Skip this
-	} elseif {$skip_next} {
-	    set skip_next 0
-	} else {
-	    if {$fargtype in $pointer_types} {
-		if {[lindex $fargsl $n] ne "unsigned"} {
-		    error "Unknown type '$fargtype' in '$l'"
-		}
-		set skip_next 1
-	    }
-	    incr an
-	}
-	incr n 2
+        if {[string match "Out*" $fargname]} {
+            # Skip this
+        } elseif {$skip_next} {
+            set skip_next 0
+        } else {
+            if {$fargtype in $pointer_types} {
+                if {[lindex $fargsl $n] ne "unsigned"} {
+                    error "Unknown type '$fargtype' in '$l'"
+                }
+                set skip_next 1
+            }
+            incr an
+        }
+        incr n 2
     }
     puts $cf "    if (objc != $an) \{"
     puts -nonewline $cf "        Tcl_WrongNumArgs(interp, 1, objv, \""
     set n 1
     set skip_next 0
     foreach {fargtype fargname} $fargsl {
-	if {[string match "Out*" $fargname]} {
-	    # Skip this
-	} elseif {$skip_next} {
-	    set skip_next 0
-	} elseif {$fargtype in $pointer_types} {
-	    if {[lindex $fargsl [expr {$n*2}]] ne "unsigned"} {
-		error "Unknown type '$fargtype' in '$l'"
-	    }
-	    if {[string length $fargname]} {
-		puts -nonewline $cf "$fargname " 
-	    } else {
-		puts -nonewline $cf "$fargtype " 
-	    }
-	    set skip_next 1
-	} elseif {$fargname ne ""} {
-	    puts -nonewline $cf "$fargname " 
-	} else {
-	    puts -nonewline $cf "$fargtype " 
-	}
-	incr n
+        if {[string match "Out*" $fargname]} {
+            # Skip this
+        } elseif {$skip_next} {
+            set skip_next 0
+        } elseif {$fargtype in $pointer_types} {
+            if {[lindex $fargsl [expr {$n*2}]] ne "unsigned"} {
+                error "Unknown type '$fargtype' in '$l'"
+            }
+            if {[string length $fargname]} {
+                puts -nonewline $cf "$fargname "
+            } else {
+                puts -nonewline $cf "$fargtype "
+            }
+            set skip_next 1
+        } elseif {$fargname ne ""} {
+            puts -nonewline $cf "$fargname "
+        } else {
+            puts -nonewline $cf "$fargtype "
+        }
+        incr n
     }
     puts $cf "\");"
     puts $cf "        return TCL_ERROR;"
@@ -86,323 +255,147 @@ proc gen_api_call {cf of l} {
     set delete_args {}
     set out_args {}
     foreach {fargtype fargname} $fargsl {
-	if {[string match "Out*" $fargname]} {
-	    lappend out_args arg$n $fargtype
-	    switch -exact -- $fargtype {
-		"LLVMExecutionEngineRef *" {
-		    puts $cf "    [string trim $fargtype { *}] arg$n = 0; // output argument"
-		}
-		"char **" {
-		    puts $cf "    char* arg$n = 0;"
-		}
-		default {
-		    error "Unknown type '$fargtype' in '$l'"
-		}
-	    }
-	} elseif {$skip_next} {
-	    set skip_next 0
-	} else {
-	    switch -exact -- $fargtype {
-		"LLVMExecutionEngineRef" -
-		"LLVMBuilderRef" -
-		"LLVMContextRef" -
-		"LLVMGenericValueRef" -
-		"LLVMValueRef" -
-		"LLVMTargetDataRef" -
-		"LLVMBasicBlockRef" -
-		"LLVMTypeHandleRef" -
-		"LLVMTypeRef" -
-		"LLVMUseRef" -
-		"LLVMPassManagerRef" -
-		"LLVMPassManagerBuilderRef" -
-		"LLVMTargetDataRef" -
-		"LLVMTargetMachineRef" -
-		"LLVMModuleRef" {
-		    puts $cf "    $fargtype arg$n = 0;"
-		    puts $cf "    if (Get${fargtype}FromObj(interp, objv\[$on\], arg$n) != TCL_OK)"
-		    puts $cf "        return TCL_ERROR;"
-		}
-		"LLVMTypeKind" -
-		"LLVMOpcode" -
-		"LLVMVisibility" -
-		"LLVMCallConv" -
-		"LLVMIntPredicate" -
-		"LLVMRealPredicate" -
-		"LLVMLinkage" -
-		"LLVMVerifierFailureAction" -
-		"LLVMAttribute" -
-		"LLVMAtomicRMWBinOp" -
-		"LLVMAtomicOrdering" {
-		    puts $cf "    $fargtype arg$n;"
-		    puts $cf "    if (Get${fargtype}FromObj(interp, objv\[$on\], arg$n) != TCL_OK)"
-		    puts $cf "        return TCL_ERROR;"
-		}
-		"LLVMGenericValueRef *" -
-		"LLVMValueRef *" -
-		"LLVMTypeRef *" {
-		    if {[lindex $fargsl [expr {$n*2}]] ne "unsigned"} {
-			error "Unknown type '$fargtype' in '$l'"
-		    }
-		    puts $cf "    int iarg[expr {$n+1}] = 0;"
-		    puts $cf "    $fargtype arg$n = 0;"
-		    puts $cf "    if (GetListOf[string trim $fargtype { *}]FromObj(interp, objv\[$on\], arg$n, iarg[expr {$n+1}]) != TCL_OK)"
-		    puts $cf "        return TCL_ERROR;"
-		    puts $cf "    unsigned arg[expr {$n+1}] = (unsigned)iarg[expr {$n+1}];"
-		    set skip_next 1
-		    lappend delete_args $n
-		}
-		"std::string" -
-		"const char *" {
-		    puts $cf "    std::string arg$n = Tcl_GetStringFromObj(objv\[$on\], 0);"
-		}
-		"LLVMBool" -
-		"bool" -
-		"int" {
-		    puts $cf "    int arg$n = 0;"
-		    puts $cf "    if (Tcl_GetIntFromObj(interp, objv\[$on\], &arg$n) != TCL_OK)"
-		    puts $cf "        return TCL_ERROR;"
-		}
-		"uint8_t" -
-		"unsigned" {
-		    puts $cf "    int iarg$n = 0;"
-		    puts $cf "    if (Tcl_GetIntFromObj(interp, objv\[$on\], &iarg$n) != TCL_OK)"
-		    puts $cf "        return TCL_ERROR;"
-		    puts $cf "    $fargtype arg$n = ($fargtype)iarg$n;"
-		}
-		"long long" {
-		    puts $cf "    Tcl_WideInt iarg$n = 0;"
-		    puts $cf "    if (Tcl_GetWideIntFromObj(interp, objv\[$on\], &arg$n) != TCL_OK)"
-		    puts $cf "        return TCL_ERROR;"
-		    puts $cf "    long long arg$n = (long long)iarg$n;"
-		}
-		"unsigned long long" {
-		    puts $cf "    Tcl_WideInt iarg$n = 0;"
-		    puts $cf "    if (Tcl_GetWideIntFromObj(interp, objv\[$on\], &iarg$n) != TCL_OK)"
-		    puts $cf "        return TCL_ERROR;"
-		    puts $cf "    unsigned long long arg$n = (unsigned long long)iarg$n;"
-		}
-		"double" {
-		    puts $cf "    double arg$n = 0;"
-		    puts $cf "    if (Tcl_GetDoubleFromObj(interp, objv\[$on\], &arg$n) != TCL_OK)"
-		    puts $cf "        return TCL_ERROR;"
-		}
-		"void" {
-		}
-		default {
-		    error "Unknown type '$fargtype' in '$l'"
-		}
-	    }
-	    incr on
-	}
-	incr n
+        if {[string match "Out*" $fargname]} {
+            lappend out_args arg$n $fargtype
+            switch -exact -- $fargtype {
+                "LLVMExecutionEngineRef *" {
+                    puts $cf "    [string trim $fargtype { *}] arg$n = 0; // output argument"
+                }
+                "char **" {
+                    puts $cf "    char* arg$n = 0;"
+                }
+                default {
+                    error "Unknown type '$fargtype' in '$l'"
+                }
+            }
+        } elseif {$skip_next} {
+            set skip_next 0
+        } else {
+            set phrase [string trim [gen-arg $fargtype $n $on $fargsl $l] \n]
+            if {$phrase ne ""} {
+                puts $cf $phrase
+            }
+            incr on
+        }
+        incr n
     }
     # Variable for return value
     puts -nonewline $cf "    "
     switch -exact -- $rt {
-	"LLVMBuilderRef" -
-	"LLVMBasicBlockRef" -
-	"LLVMValueRef" -
-	"LLVMTargetDataRef" -
-	"LLVMContextRef" -
-	"LLVMTypeKind" -
-	"LLVMVisibility" -
-	"LLVMCallConv" -
-	"LLVMOpcode" -
-	"LLVMLinkage" -
-	"LLVMVerifierFailureAction" -
-	"LLVMIntPredicate" -
-	"LLVMRealPredicate" -
-	"LLVMAttribute" -
-	"LLVMTypeHandleRef" -
-	"LLVMTypeRef" -
-	"LLVMBool" -
-	"bool" -
-	"LLVMModuleRef" -
-	"LLVMGenericValueRef" -
-	"LLVMPassManagerRef" -
-	"LLVMPassManagerBuilderRef" -
-	"LLVMTargetDataRef" -
-	"LLVMTargetMachineRef" -
-	"LLVMUseRef" -
-	"int" -
-	"long long" -
-	"double" -
-	"unsigned" -
-	"unsigned long long" -
-	"std::string" {
-	    puts -nonewline $cf "$rt rt = "
-	}
-	"void" {
-	}
-	default {
-	    error "Unknown return type '$rt' in '$l'"
-	}
+        "LLVMBuilderRef" -
+        "LLVMBasicBlockRef" -
+        "LLVMValueRef" -
+        "LLVMTargetDataRef" -
+        "LLVMContextRef" -
+        "LLVMTypeKind" -
+        "LLVMVisibility" -
+        "LLVMCallConv" -
+        "LLVMOpcode" -
+        "LLVMLinkage" -
+        "LLVMIntPredicate" -
+        "LLVMRealPredicate" -
+        "LLVMAttribute" -
+        "LLVMTypeHandleRef" -
+        "LLVMTypeRef" -
+        "LLVMBool" -
+        "bool" -
+        "LLVMModuleRef" -
+        "LLVMGenericValueRef" -
+        "LLVMPassManagerRef" -
+        "LLVMPassManagerBuilderRef" -
+        "LLVMTargetDataRef" -
+        "LLVMTargetMachineRef" -
+        "LLVMUseRef" -
+        "int" -
+        "long long" -
+        "double" -
+        "unsigned" -
+        "unsigned long long" -
+        "std::string" {
+            puts -nonewline $cf "$rt rt = "
+        }
+        "void" {
+        }
+        default {
+            error "Unknown return type '$rt' in '$l'"
+        }
     }
     # Call function
     if {[info exists ::rename($nm)]} {
-	puts -nonewline $cf "$::rename($nm) ("
+        puts -nonewline $cf "$::rename($nm) ("
     } else {
-	puts -nonewline $cf "$nm ("
+        puts -nonewline $cf "$nm ("
     }
     set n 1
     foreach {fargtype fargname} $fargsl {
-	if {$n > 1} {
-	    puts -nonewline $cf ","
-	}
-	if {[string match "Out*" $fargname]} {
-	    switch -exact -- $fargtype {
-		"char **" -
-		"LLVMExecutionEngineRef *" {
-		    puts -nonewline $cf "&arg$n"
-		}
-		default {
-		    error "Unknown type '$fargtype' in '$l'"
-		}
-	    }
-	} else {
-	    switch -exact -- $fargtype {
-		"const char *" {
-		    puts -nonewline $cf "arg$n.c_str()"
-		}
-		default {
-		    puts -nonewline $cf "arg$n"
-		}
-	    }
-	}
-	incr n
+        if {$n > 1} {
+            puts -nonewline $cf ","
+        }
+        if {[string match "Out*" $fargname]} {
+            switch -exact -- $fargtype {
+                "char **" -
+                "LLVMExecutionEngineRef *" {
+                    puts -nonewline $cf "&arg$n"
+                }
+                default {
+                    error "Unknown type '$fargtype' in '$l'"
+                }
+            }
+        } else {
+            switch -exact -- $fargtype {
+                "const char *" {
+                    puts -nonewline $cf "arg$n.c_str()"
+                }
+                default {
+                    puts -nonewline $cf "arg$n"
+                }
+            }
+        }
+        incr n
     }
     puts $cf ");"
     # Return result
     if {[llength $out_args]} {
-	puts $cf "    Tcl_Obj* rtl = Tcl_NewListObj(0, NULL);"
-	foreach {rnm rtp} [linsert $out_args 0 rt $rt] {
-	    switch -exact -- $rtp {
-		"LLVMBuilderRef" -
-		"LLVMContextRef" -
-		"LLVMBasicBlockRef" -
-		"LLVMValueRef" -
-		"LLVMTargetDataRef" -
-		"LLVMTypeKind" -
-		"LLVMVisibility" -
-		"LLVMCallConv" -
-		"LLVMOpcode" -
-		"LLVMLinkage" -
-		"LLVMVerifierFailureAction" -
-		"LLVMIntPredicate" -
-		"LLVMRealPredicate" -
-		"LLVMAttribute" -
-		"LLVMTypeHandleRef" -
-		"LLVMTypeRef" -
-		"LLVMPassManagerRef" -
-		"LLVMPassManagerBuilderRef" -
-		"LLVMTargetDatRef" -
-		"LLVMTargetMachineRef" -
-		"LLVMUseRef" -
-		"LLVMGenericValueRef" -
-		"LLVMModuleRef" {
-		    puts $cf "    Tcl_ListObjAppendElement(interp, rtl, Set${rtp}AsObj(interp, $rnm));"
-		}
-		"LLVMExecutionEngineRef *" {
-		    puts $cf "    Tcl_ListObjAppendElement(interp, rtl, Set[string trim $rtp { *}]AsObj(interp, $rnm));"
-		}
-		"char **" {
-		    puts $cf "    Tcl_ListObjAppendElement(interp, rtl, Tcl_NewStringObj($rnm, -1));"
-		}
-		"LLVMBool" -
-		"bool" -
-		"int" -
-		"unsigned" {
-		    puts $cf "    Tcl_ListObjAppendElement(interp, rtl, Tcl_NewIntObj($rnm));"
-		}
-		"long long" -
-		"unsigned long long" {
-		    puts $cf "    Tcl_WideInt w$rnm = (Tcl_WideInt)$rnm;"
-		    puts $cf "    Tcl_ListObjAppendElement(interp, rtl, Tcl_NewWideIntObj(w$rnm));"
-		}
-		"double" {
-		    puts $cf "    Tcl_ListObjAppendElement(interp, rtl, Tcl_NewDoubleObj($rnm));"
-		}
-		"void" {
-		}
-		default {
-		    error "Unknown return type '$rtp' for '$rnm' in '$l'"
-		}
-	    }
-	}
-	puts $cf "    Tcl_SetObjResult(interp, rtl);"
+        puts $cf "    Tcl_Obj* rtl = Tcl_NewListObj(0, NULL);"
+        foreach {rnm rtp} [linsert $out_args 0 rt $rt] {
+            set retvalTcl [gen-result $rtp $rnm $l]
+            if {$retvalTcl ne ""} {
+                puts $cf "    Tcl_ListObjAppendElement(interp, rtl, $retvalTcl);"
+            }
+        }
+        puts $cf "    Tcl_SetObjResult(interp, rtl);"
     } else {
-	switch -exact -- $rt {
-	    "LLVMBuilderRef" -
-	    "LLVMContextRef" -
-	    "LLVMBasicBlockRef" -
-	    "LLVMValueRef" -
-	    "LLVMTargetDataRef" -
-	    "LLVMTypeKind" -
-	    "LLVMVisibility" -
-	    "LLVMCallConv" -
-	    "LLVMOpcode" -
-	    "LLVMLinkage" -
-	    "LLVMVerifierFailureAction" -
-	    "LLVMIntPredicate" -
-	    "LLVMRealPredicate" -
-	    "LLVMAttribute" -
-	    "LLVMTypeHandleRef" -
-	    "LLVMTypeRef" -
-	    "LLVMPassManagerRef" -
-	    "LLVMPassManagerBuilderRef" -
-	    "LLVMTargetDataRef" -
-	    "LLVMTargetMachineRef" -
-	    "LLVMUseRef" -
-	    "LLVMGenericValueRef" -
-	    "LLVMModuleRef" {
-		puts $cf "    Tcl_SetObjResult(interp, Set${rt}AsObj(interp, rt));"
-	    }
-	    "LLVMBool" -
-	    "int" -
-	    "bool" -
-	    "unsigned" {
-		puts $cf "    Tcl_SetObjResult(interp, Tcl_NewIntObj(rt));"
-	    }
-	    "long long" -
-	    "unsigned long long" {
-		puts $cf "    Tcl_WideInt wrt = (Tcl_WideInt)rt;"
-		puts $cf "    Tcl_SetObjResult(interp, Tcl_NewWideIntObj(wrt));"
-	    }
-	    "double" {
-		puts $cf "    Tcl_SetObjResult(interp, Tcl_NewDoubleObj(rt));"
-	    }
-	    "std::string" {
-		puts $cf "    Tcl_SetObjResult(interp, Tcl_NewStringObj(rt.c_str(), -1));"
-	    }
-	    "void" {
-	    }
-	    default {
-		error "Unknown return type '$rt' in '$l'"
-	    }
-	}
+        set retvalTcl [gen-result $rt rt $l]
+        if {$retvalTcl ne ""} {
+            puts $cf "    Tcl_SetObjResult(interp, $retvalTcl);"
+        }
     }
     puts $cf "    return TCL_OK;"
     puts $cf "\}"
     puts $cf ""
 
-    set cmdnm $nm
-    if {[string match "LLVM*" $cmdnm]} {
-	set cmdnm [string range $cmdnm 4 end]
+    if {![regexp -- {^(?:LLVM)?(\w+)$} [string trim $nm 1234567890] -> cmdnm]} {
+        set cmdnm $nm
     }
     puts $of "    LLVMObjCmd(\"llvmtcl::$cmdnm\", ${nm}ObjCmd);"
+    if {$db ne ""} {
+        puts $db "wrapped $wrappedName as llvmtcl::$cmdnm"
+    }
 }
 
-proc gen_enum {cf l} {
-    set idx1 [string first \{ $l]
-    set idx2 [string last \} $l]
+proc gen_enum {cf l db} {
+    set idx1 [string first "\{" $l]
+    set idx2 [string last "\}" $l]
     set vals [split [string trim [string range $l [expr {$idx1 + 1}] [expr {$idx2 - 1}]]] ,]
     set nm [string trim [string trim [string trim [string range $l [expr {$idx2+1}] end]] \;]]
+
     puts $cf "int Get${nm}FromObj(Tcl_Interp* interp, Tcl_Obj* obj, $nm& e) \{"
     puts $cf "    static std::map<std::string, $nm> s2e;"
     puts $cf "    if (s2e.size() == 0) \{"
     foreach val $vals {
-	set val [string trim $val]
-	puts $cf "        s2e\[\"$val\"\] = $val;"
+        set val [string trim $val]
+        regsub {^LLVM(\w+)} $val {\1} sval
+        puts $cf "        s2e\[\"$sval\"\] = $val;"
     }
     puts $cf "    \}"
     puts $cf "    std::string s = Tcl_GetStringFromObj(obj, 0);"
@@ -415,12 +408,14 @@ proc gen_enum {cf l} {
     puts $cf "    e = s2e\[s\];"
     puts $cf "    return TCL_OK;"
     puts $cf "\}"
+
     puts $cf "Tcl_Obj* Set${nm}AsObj(Tcl_Interp* interp, $nm e) \{"
     puts $cf "    static std::map<$nm, std::string> e2s;"
     puts $cf "    if (e2s.size() == 0) \{"
     foreach val $vals {
-	set val [string trim $val]
-	puts $cf "        e2s\[$val\] = \"$val\";"
+        set val [string trim $val]
+        regsub {^LLVM(\w+)} $val {\1} sval
+        puts $cf "        e2s\[$val\] = \"$sval\";"
     }
     puts $cf "    \}"
     puts $cf "    std::string s;"
@@ -430,12 +425,17 @@ proc gen_enum {cf l} {
     puts $cf "        s = e2s\[e\];"
     puts $cf "    return Tcl_NewStringObj(s.c_str(), -1);"
     puts $cf "\}"
+
+    if {$db ne ""} {
+        puts $db "wrapped enum $nm as Get${nm}FromObj/Set${nm}AsObj"
+    }
 }
 
-proc gen_map {mf l} {
+proc gen_map {mf l db} {
     set tp [lindex [string trim $l] end]
     puts $mf "static std::map<std::string, $tp> ${tp}_map;"
     puts $mf "static std::map<$tp, std::string> ${tp}_refmap;"
+
     puts $mf "int Get${tp}FromObj(Tcl_Interp* interp, Tcl_Obj* obj, $tp& ref) \{"
     puts $mf "    ref = 0;"
     puts $mf "    std::string refName = Tcl_GetStringFromObj(obj, 0);"
@@ -448,6 +448,7 @@ proc gen_map {mf l} {
     puts $mf "    ref = ${tp}_map\[refName\];"
     puts $mf "    return TCL_OK;"
     puts $mf "\}"
+
     puts $mf "int GetListOf${tp}FromObj(Tcl_Interp* interp, Tcl_Obj* obj, $tp*& refs, int& count) \{"
     puts $mf "    refs = 0;"
     puts $mf "    count = 0;"
@@ -469,6 +470,7 @@ proc gen_map {mf l} {
     puts $mf "    \}"
     puts $mf "    return TCL_OK;"
     puts $mf "\}"
+
     puts $mf "Tcl_Obj* Set${tp}AsObj(Tcl_Interp* interp, $tp ref) \{"
     puts $mf "    if (!ref) return Tcl_NewObj();"
     puts $mf "    if (${tp}_refmap.find(ref) == ${tp}_refmap.end()) \{"
@@ -478,36 +480,43 @@ proc gen_map {mf l} {
     puts $mf "    \}"
     puts $mf "    return Tcl_NewStringObj(${tp}_refmap\[ref\].c_str(), -1);"
     puts $mf "\}"
-}
 
-set srcdir [file dirname [info script]]
-if {[llength $argv] >= 1} {
-    set targetdir [lindex $argv 0]
-} else {
-    set targetdir [file join $srcdir generic generated]
-}
-
-set f [open [file join $srcdir llvmtcl-gen.inp] r]
-set ll [split [read $f] \n]
-close $f
-
-file mkdir $targetdir
-set cf [open [file join $targetdir llvmtcl-gen.h] w]
-set of [open [file join $targetdir llvmtcl-gen-cmddef.h] w]
-set mf [open [file join $targetdir llvmtcl-gen-map.h] w]
-
-foreach l $ll {
-    set l [string trim $l]
-    if {[llength $l] == 0} continue
-    switch -glob -- $l {
-	"//*" { continue }
-	"rename *" { set rename([lindex $l 1]) [lindex $l 2] }
-	"enum *" { gen_enum $cf $l }
-	"typedef *" { gen_map $mf $l }
-	default { gen_api_call $cf $of $l }
+    if {$db ne ""} {
+        puts $db "wrapped type $tp as Get${tp}FromObj/GetListOf${tp}FromObj/Set${tp}AsObj"
     }
 }
 
-close $cf
-close $of
-close $mf
+proc process-all {srcdir targetdir db} {
+    set f [open [file join $srcdir llvmtcl-gen.inp] r]
+    set ll [split [read $f] \n]
+    close $f
+
+    file mkdir $targetdir
+    set cf [open [file join $targetdir llvmtcl-gen.h] w]
+    set of [open [file join $targetdir llvmtcl-gen-cmddef.h] w]
+    set mf [open [file join $targetdir llvmtcl-gen-map.h] w]
+
+    foreach l $ll {
+        set l [string trim $l]
+        switch -glob -- $l {
+            "" - "//*" { continue }
+            "rename *" { set rename([lindex $l 1]) [lindex $l 2] }
+            "enum *" { gen_enum $cf $l $db }
+            "typedef *" { gen_map $mf $l $db }
+            default { gen_api_call $cf $of $l $db }
+        }
+    }
+
+    close $cf
+    close $of
+    close $mf
+}
+
+set srcdir [file normalize [file dirname [info script]]]
+set targetdir [file normalize [if {[llength $argv] >= 1} {
+    lindex $argv 0
+} else {
+    file join $srcdir generic generated
+}]]
+
+process-all $srcdir $targetdir [lindex {{} stderr} [info exist env(CI)]]

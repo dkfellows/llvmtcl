@@ -27,7 +27,7 @@ set exit [llvmtcl AppendBasicBlock $test exit]
 
 # Test input value
 llvmtcl PositionBuilderAtEnd $bld $entry
-set cc [llvmtcl BuildICmp $bld LLVMIntSLT $arg $zero "cc"]
+set cc [llvmtcl BuildICmp $bld IntSLT $arg $zero "cc"]
 
 # Branch
 llvmtcl BuildCondBr $bld $cc $then $else
@@ -68,10 +68,7 @@ puts $f [llvmtcl DumpModule $m]
 close $f
 
 # Verify the module
-lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-if {$rt} {
-    error $msg
-}
+llvmtcl VerifyModule $m
 
 # Run the test function
 llvmtcl SetTarget $m X86

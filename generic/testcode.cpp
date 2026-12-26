@@ -1,6 +1,7 @@
 #include "tcl.h"
 #include "tclTomMath.h"
 #include <llvm/IR/LLVMContext.h>
+#include <llvm/IR/DerivedTypes.h>
 #include <llvm/ExecutionEngine/ExecutionEngine.h>
 #include <llvm-c/Core.h>
 #include "llvmtcl.h"
@@ -106,7 +107,7 @@ AddLLVMTclTestCommands(
 
     auto contextPtr = unwrap(LLVMGetGlobalContext());
     auto void_type = Type::getVoidTy(*contextPtr);
-    auto ptr_type = Type::getInt8PtrTy(*contextPtr);
+    auto ptr_type = PointerType::get(*contextPtr, 0);
     FunctionType *func_type;
 
     func_type = FunctionType::get(void_type, false);

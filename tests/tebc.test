@@ -10,8 +10,7 @@ tcltest::test tebc-expr {Convert Tcl to llvm, optimize and run it} -setup {
     set m [llvmtcl ModuleCreateWithName "tebc_expr"]
 } -body {
     set f [llvmtcl Tcl2LLVM $m "test"]
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} { error $msg }
+    llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
     llvmtcl Execute $m $f 5
 } -cleanup {
@@ -32,8 +31,7 @@ tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setu
     set m [llvmtcl ModuleCreateWithName "tebc_if_then_else"]
 } -body {
     set f [llvmtcl Tcl2LLVM $m "test"]
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} { error $msg }
+    llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
     set result {}
     lappend result [llvmtcl Execute $m $f 5]
@@ -56,8 +54,7 @@ tcltest::test tebc-for {Convert Tcl to llvm, optimize and run it} -setup {
     set m [llvmtcl ModuleCreateWithName "tebc_for"]
 } -body {
     set f [llvmtcl Tcl2LLVM $m "test"]
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} { error $msg }
+    llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
     set result {}
     lappend result [llvmtcl Execute $m $f 0]
@@ -80,8 +77,7 @@ tcltest::test tebc-call {Convert Tcl to llvm, optimize and run it} -setup {
 } -body {
     llvmtcl Tcl2LLVM $m "callee"
     set f [llvmtcl Tcl2LLVM $m "caller"]
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} { error $msg }
+    llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
     set result {}
     lappend result [llvmtcl Execute $m $f 0 0]
@@ -110,8 +106,7 @@ tcltest::test tebc-recursive {Convert Tcl to llvm, optimize and run it} -setup {
     set f [llvmtcl Tcl2LLVM $m "fact"]
     set fi [llvmtcl Tcl2LLVM $m "facti"]
     set f10 [llvmtcl Tcl2LLVM $m "fact10"]
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} { error $msg }
+    llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f $fi $f10]
     set result {}
     lappend result [llvmtcl Execute $m $f 5]
@@ -153,8 +148,7 @@ tcltest::test tebc-filter {Convert Tcl to llvm, optimize and run it} -setup {
     llvmtcl Tcl2LLVM $m "low_pass" 1
     set f [llvmtcl Tcl2LLVM $m "filter"]
     llvmtcl Tcl2LLVM $m "low_pass"
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} { error $msg }
+    llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
     set result {}
     lappend result [llvmtcl Execute $m $f]
