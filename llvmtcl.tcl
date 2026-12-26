@@ -162,6 +162,7 @@ namespace eval llvmtcl {
         set VARIABLES [dict get $dasm variables]
         set INSTRUCTIONS [dict get $dasm instructions]
         set LITERALS [dict get $dasm literals]
+        set AUX [dict get $dasm auxiliary]
 
         # Create builder
         set bld [CreateBuilder]
@@ -194,7 +195,17 @@ namespace eval llvmtcl {
                 set next_is_ipath -1
             }
             switch -glob -- $opcode {
-                jump*1 - jump*4 - startCommand {
+                jumpTable* {
+                    set auxIdx [string trimleft [lindex $instruction 1] ?]
+                    dict for {- offset} [dict get [lindex $AUX $auxIdx] mapping] {
+                        set tgt [expr {$pc + $offset}]
+                        if {![info exists block($tgt)]} {
+                            set block($tgt) [AppendBasicBlock $func "block$tgt"]
+                        }
+                    }
+                    set next_is_ipath $pc
+                }
+                jump* - startCommand {
                     lassign [lindex $instruction 1] operandType tgt
                     if {$operandType ne "pc"} {
                         error "unexpected operand in jump"
@@ -249,11 +260,11 @@ namespace eval llvmtcl {
                 $stack push [BuildIntCast $bld [BuildICmp $bld $comparison($opcode) $top1 $top0 ""] $i32 ""]
             } else {
                 switch -exact -- $opcode {
-                    "loadScalar1" {
+                    "loadScalar" - "loadScalar1" - "loadScalar4" {
                         set idx [string trimleft [lindex $instruction 1] %]
                         $stack push [BuildLoad $bld $ptr $vars($idx) ""]
                     }
-                    "storeScalar1" {
+                    "storeScalar" - "storeScalar1" - "storeScalar4" {
                         set var_1 [$stack top $i32]
                         set idx [string trimleft [lindex $instruction 1] %]
                         if {[info exists vars($idx)]} {
@@ -264,12 +275,12 @@ namespace eval llvmtcl {
                         set var_3 [BuildStore $bld $var_1 $var_2]
                         set vars($idx) $var_2
                     }
-                    "incrScalar1" {
+                    "incrScalar" - "incrScalar4" - "incrScalar1" {
                         set idx [string trimleft [lindex $instruction 1] %]
                         set var $vars($idx)
                         BuildStore $bld [BuildAdd $bld [BuildLoad $bld $i32 $var ""] [$stack top $i32] ""] $var
                     }
-                    "incrScalar1Imm" {
+                    "incrScalarImm" - "incrScalar1Imm" {
                         set idx [string trimleft [lindex $instruction 1] %]
                         set var $vars($idx)
                         set i [lindex $instruction 2]
@@ -277,7 +288,7 @@ namespace eval llvmtcl {
                         $stack push $s
                         BuildStore $bld $s $var
                     }
-                    "push1" {
+                    "push" - "push1" - "push4" {
                         set idx [string trimleft [lindex $instruction 1] @]
                         set tval [lindex $LITERALS $idx]
                         if {[string is integer -strict $tval]} {
@@ -289,8 +300,7 @@ namespace eval llvmtcl {
                         }
                         $stack push $val
                     }
-                    "jumpTrue4" -
-                    "jumpTrue1" {
+                    "jumpTrue" - "jumpTrue4" - "jumpTrue1" {
                         set tgt [lindex $instruction 1 1]
                         set top [$stack pop $i32]
                         if {[GetIntTypeWidth [TypeOf $top]] == 1} {
@@ -301,8 +311,7 @@ namespace eval llvmtcl {
                         BuildCondBr $bld $cond $block($tgt) $block($ipath($pc))
                         set ends_with_jump($curr_block) 1
                     }
-                    "jumpFalse4" -
-                    "jumpFalse1" {
+                    "jumpFalse" - "jumpFalse4" - "jumpFalse1" {
                         set tgt [lindex $instruction 1 1]
                         set top [$stack pop $i32]
                         if {[GetIntTypeWidth [TypeOf $top]] == 1} {
@@ -320,13 +329,21 @@ namespace eval llvmtcl {
                         set tgt [lindex $instruction 1 1]
                         # Otherwise do nothing...
                     }
-                    "jump4" -
-                    "jump1" {
+                    "jump" - "jump4" - "jump1" {
                         set tgt [lindex $instruction 1 1]
                         BuildBr $bld $block($tgt)
                         set ends_with_jump($curr_block) 1
                     }
-                    "invokeStk1" {
+                    "jumpTable" - "jumpTableNum" {
+                        set auxIdx [string trimleft [lindex $instruction 1] ?]
+                        set mapping [dict get [lindex $AUX $auxIdx] mapping]
+                        set sw [BuildSwitch $bld [$stack pop $i32] $block($ipath($pc)) [dict size $mapping]]
+                        dict for {key offset} $mapping {
+                            set tgt [expr {$pc + $offset}]
+                            AddCase $sw [ConstInt $i32 $key 0] $block($tgt)
+                        }
+                    }
+                    "invokeStk" - "invokeStk4" - "invokeStk1" {
                         set objc [lindex $instruction 1]
                         set objv {}
                         set argl {}
