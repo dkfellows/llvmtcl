@@ -62,54 +62,54 @@ namespace eval llvmtcl {
         foreach arg $args {
             lappend largs [CreateGenericValueOfInt [Int32Type] $arg 0]
         }
-        set rt [GenericValueToInt [RunFunction $EE $f $largs] 0]
+        return [GenericValueToInt [RunFunction $EE $f $largs] 0]
     }
 
     oo::class create Stack {
-        variable bld stack stackPointer constants i32 at
+        variable bld stack stackPointer constants int ptr at
         constructor {builder {size 1000}} {
             namespace path ::llvmtcl
             set bld $builder
-            set i32 [Int32Type]
-            set at [ArrayType [PointerType [Int8Type] 0] $size]
-            set stack [BuildArrayAlloca $bld $at [ConstInt $i32 1 0] ""]
-            set stackPointer [BuildAlloca $bld $i32 ""]
-            set constants(0) [ConstInt $i32 0 0]
-            set constants(1) [ConstInt $i32 1 0]
-            set constants(-1) [ConstInt $i32 -1 0]
+            set int [Int32Type]
+            set ptr [PointerType $int 0]
+            set at [ArrayType $ptr $size]
+            set stack [BuildArrayAlloca $bld $at [ConstInt $int 1 0] "stack"]
+            set stackPointer [BuildAlloca $bld $int "stackPointer"]
+            set constants(0) [ConstInt $int 0 0]
+            set constants(1) [ConstInt $int 1 0]
+            set constants(-1) [ConstInt $int -1 0]
             BuildStore $bld $constants(0) $stackPointer
         }
         method push {val} {
             # Allocate space for value
-            set valt [TypeOf $val]
-            set valp [BuildAlloca $bld $valt "push"]
+            set valp [BuildAlloca $bld [TypeOf $val] "push"]
             BuildStore $bld $val $valp
             # Store location on stack
-            set tspv [BuildLoad $bld $i32 $stackPointer "push"]
+            set tspv [BuildLoad $bld $int $stackPointer "sp"]
             set stackLoc [BuildGEP $bld $at $stack [list $constants(0) $tspv] "push"]
             BuildStore $bld $valp $stackLoc
             # Update stack pointer
-            set tspv [BuildAdd $bld $tspv $constants(1) "push"]
+            set tspv [BuildAdd $bld $tspv $constants(1) "sp"]
             BuildStore $bld $tspv $stackPointer
         }
-        method pop {valt} {
+        method pop {valt {name pop}} {
             # Get location from stack and decrement the stack pointer
-            set tspv [BuildLoad $bld $i32 $stackPointer "pop"]
-            set tspv [BuildAdd $bld $tspv $constants(-1) "pop"]
+            set tspv [BuildLoad $bld $int $stackPointer "sp"]
+            set tspv [BuildAdd $bld $tspv $constants(-1) "sp"]
             BuildStore $bld $tspv $stackPointer
             set stackLoc [BuildGEP $bld $at $stack [list $constants(0) $tspv] "pop"]
-            set valp [BuildLoad $bld [PointerType $valt 0] $stackLoc "pop"]
+            set valp [BuildLoad $bld $ptr $stackLoc "pop"]
             # Load value
-            return [BuildLoad $bld $valt $valp "pop"]
+            return [BuildLoad $bld $valt $valp $name]
         }
-        method top {valt {offset 0}} {
+        method top {valt {offset 0} {name top}} {
             # Get location from stack
-            set tspv [BuildLoad $bld $i32 $stackPointer "top"]
-            set tspv [BuildAdd $bld $tspv $constants(-1) "top"]
+            set tspv [BuildLoad $bld $int $stackPointer "sp"]
+            set tspv [BuildAdd $bld $tspv $constants(-1) "sp"]
             set stackLoc [BuildGEP $bld $at $stack [list $constants(0) $tspv] "top"]
-            set valp [BuildLoad $bld [PointerType $valt 0] $stackLoc "top"]
+            set valp [BuildLoad $bld $ptr $stackLoc "top"]
             # Load value
-            return [BuildLoad $bld $valt $valp "top"]
+            return [BuildLoad $bld $valt $valp $name]
         }
     }
 
@@ -143,6 +143,116 @@ namespace eval llvmtcl {
         ge IntGE
     }
 
+    oo::class create Tcl2LLVMOpcodeHandlers {
+        variable bld stack int ptr vars block
+        constructor {builder stackframe intType ptrType} {
+            set bld $builder
+            set stack $stackframe
+            set int $intType
+            set ptr $ptrType
+            my eval {upvar 2 vars vars}
+        }
+
+        method unary {operator} {
+            $stack push [$operator $bld [$stack pop $int] ""]
+        }
+        method binary {operator} {
+            set top0 [$stack pop $int]
+            set top1 [$stack pop $int]
+            $stack push [$operator $bld $top1 $top0 ""]
+        }
+        method comparison {comparator} {
+            set top0 [$stack pop $int]
+            set top1 [$stack pop $int]
+            $stack push [BuildIntCast $bld [BuildICmp $bld $comparator $top1 $top0 ""] $int ""]
+        }
+
+        method load {instruction} {
+            set idx [string trimleft [lindex $instruction 1] %]
+            $stack push [BuildLoad $bld $ptr $vars($idx) ""]
+        }
+        method store {instruction} {
+            set val [$stack top $int]
+            set idx [string trimleft [lindex $instruction 1] %]
+            if {[info exists vars($idx)]} {
+                set var $vars($idx)
+            } else {
+                set var [BuildAlloca $bld $int ""]
+            }
+            BuildStore $bld $val $var
+            set vars($idx) $var
+        }
+        method incr {instruction} {
+            set idx [string trimleft [lindex $instruction 1] %]
+            set var $vars($idx)
+            BuildStore $bld [BuildAdd $bld [BuildLoad $bld $int $var ""] [$stack top $int] ""] $var
+        }
+        method incr-immediate {instruction} {
+            set idx [string trimleft [lindex $instruction 1] %]
+            set var $vars($idx)
+            set i [lindex $instruction 2]
+            set s [BuildAdd $bld [BuildLoad $bld $int $var ""] [ConstInt $int $i 0] ""]
+            $stack push $s
+            BuildStore $bld $s $var
+        }
+
+        method push {instruction} {
+            upvar 1 LITS LITS funcar funcar m m
+            set idx [string trimleft [lindex $instruction 1] @]
+            set tval [lindex $LITS $idx]
+            if {[string is integer -strict $tval]} {
+                set val [ConstInt $int $tval 0]
+            } elseif {[info exists funcar($m,$tval)]} {
+                set val $funcar($m,$tval)
+            } else {
+                set val [ConstInt $int 0 0]
+            }
+            $stack push $val
+        }
+
+        method br {instruction} {
+            set tgt [lindex $instruction 1 1]
+            BuildBr $bld $block($tgt)
+        }
+        method condBr {instruction mode next} {
+            upvar 1 ipath ipath
+            set tgt [lindex $instruction 1 1]
+            set top [$stack pop $int]
+            if {[GetIntTypeWidth [TypeOf $top]] == 1} {
+                set cond $top
+            } else {
+                set cond [BuildICmp $bld IntNE $top [ConstInt $int 0 0] ""]
+            }
+            if {$mode} {
+                BuildCondBr $bld $cond $block($tgt) $block($next)
+            } else {
+                BuildCondBr $bld $cond $block($next) $block($tgt)
+            }
+        }
+        method switch {pc instruction next} {
+            upvar 1 AUX AUX
+            set auxIdx [string trimleft [lindex $instruction 1] ?]
+            set mapping [dict get [lindex $AUX $auxIdx] mapping]
+            set sw [BuildSwitch $bld [$stack pop $int] $block($next) [dict size $mapping]]
+            dict for {key offset} $mapping {
+                set tgt [expr {$pc + $offset}]
+                AddCase $sw [ConstInt $int $key 0] $block($tgt)
+            }
+        }
+
+        method invoke {instruction} {
+            set argc [expr {[lindex $instruction 1] - 1}]
+            set arguments [list]
+            for {set i 0} {$i < $argc} {incr i} {
+                lappend arguments [$stack pop $int]
+            }
+            set arguments [lreverse $arguments]
+            set ftyp [FunctionType $int [lrepeat $argc $int] 0]
+            set fptr [$stack pop $ptr]
+            $stack push [BuildCall $bld $ftyp $fptr $arguments ""]
+        }
+    }
+
     proc Tcl2LLVM {m procName {functionDeclarationOnly 0}} {
         # TODO: Fix for 9.0 and later
         variable funcar
@@ -151,8 +261,8 @@ namespace eval llvmtcl {
         variable unaryOp
         variable comparison
 
-        set i32 [Int32Type]
-        set ptr [PointerType $i32 0]
+        set int [Int32Type]
+        set ptr [PointerType $int 0]
 
         if {![info exists utils_added($m)] || !$utils_added($m)} {
             AddTcl2LLVMUtils $m
@@ -168,9 +278,9 @@ namespace eval llvmtcl {
         if {![info exists funcar($m,$procName)]} {
             set argl [lmap varinfo $VARS {
                 if {"arg" ni [lindex $varinfo 0]} continue
-                set i32
+                set int
             }]
-            set ft [FunctionType $i32 $argl 0]
+            set ft [FunctionType $int $argl 0]
             set func [AddFunction $m $procName $ft]
             set funcar($m,$procName) $func
         }
@@ -223,12 +333,12 @@ namespace eval llvmtcl {
             lassign $varinfo flags name
             if {"arg" in $flags} {
                 set arg_1 [GetParam $func $n]
-                set arg_2 [BuildAlloca $bld $i32 ""]
+                set arg_2 [BuildAlloca $bld $int ""]
                 BuildStore $bld $arg_1 $arg_2
                 set vars($n) $arg_2
                 incr n
             } elseif {"scalar" in $flags} {
-                set arg_2 [BuildAlloca $bld $i32 ""]
+                set arg_2 [BuildAlloca $bld $int ""]
                 set vars($n) $arg_2
                 incr n
             } else {
@@ -238,6 +348,7 @@ namespace eval llvmtcl {
         }
         # Convert Tcl parse output
         set done_done 0
+        set ops [Tcl2LLVMOpcodeHandlers new $bld $stack $int $ptr]
         foreach {pc instruction} $INSTS {
             set opcode [lindex $instruction 0]
             if {[info exists block($pc)]} {
@@ -248,120 +359,62 @@ namespace eval llvmtcl {
             set ends_with_jump($curr_block) 0
             unset -nocomplain tgt
             if {[info exists unaryOp($opcode)]} {
-                $stack push [$unaryOp($opcode) $bld [$stack pop $i32] ""]
+                $ops unary $unaryOp($opcode)
             } elseif {[info exists binaryOp($opcode)]} {
-                set top0 [$stack pop $i32]
-                set top1 [$stack pop $i32]
-                $stack push [$binaryOp($opcode) $bld $top1 $top0 ""]
+                $ops binary $binaryOp($opcode)
             } elseif {[info exists comparison($opcode)]} {
-                set top0 [$stack pop $i32]
-                set top1 [$stack pop $i32]
-                $stack push [BuildIntCast $bld [BuildICmp $bld $comparison($opcode) $top1 $top0 ""] $i32 ""]
+                $ops comparison $comparison($opcode)
             } else {
                 switch -exact -- $opcode {
                     "loadScalar" - "loadScalar1" - "loadScalar4" {
-                        set idx [string trimleft [lindex $instruction 1] %]
-                        $stack push [BuildLoad $bld $ptr $vars($idx) ""]
+                        $ops load $instruction
                     }
                     "storeScalar" - "storeScalar1" - "storeScalar4" {
-                        set var_1 [$stack top $i32]
-                        set idx [string trimleft [lindex $instruction 1] %]
-                        if {[info exists vars($idx)]} {
-                            set var_2 $vars($idx)
-                        } else {
-                            set var_2 [BuildAlloca $bld $i32 ""]
-                        }
-                        set var_3 [BuildStore $bld $var_1 $var_2]
-                        set vars($idx) $var_2
+                        $ops store $instruction
                     }
                     "incrScalar" - "incrScalar4" - "incrScalar1" {
-                        set idx [string trimleft [lindex $instruction 1] %]
-                        set var $vars($idx)
-                        BuildStore $bld [BuildAdd $bld [BuildLoad $bld $i32 $var ""] [$stack top $i32] ""] $var
+                        $ops incr $instruction
                     }
                     "incrScalarImm" - "incrScalar1Imm" {
-                        set idx [string trimleft [lindex $instruction 1] %]
-                        set var $vars($idx)
-                        set i [lindex $instruction 2]
-                        set s [BuildAdd $bld [BuildLoad $bld $i32 $var ""] [ConstInt $i32 $i 0] ""]
-                        $stack push $s
-                        BuildStore $bld $s $var
+                        $ops incr-immediate $instruction
                     }
                     "push" - "push1" - "push4" {
-                        set idx [string trimleft [lindex $instruction 1] @]
-                        set tval [lindex $LITS $idx]
-                        if {[string is integer -strict $tval]} {
-                            set val [ConstInt $i32 $tval 0]
-                        } elseif {[info exists funcar($m,$tval)]} {
-                            set val $funcar($m,$tval)
-                        } else {
-                            set val [ConstInt $i32 0 0]
-                        }
-                        $stack push $val
+                        $ops push $instruction
                     }
                     "jumpTrue" - "jumpTrue4" - "jumpTrue1" {
-                        set tgt [lindex $instruction 1 1]
-                        set top [$stack pop $i32]
-                        if {[GetIntTypeWidth [TypeOf $top]] == 1} {
-                            set cond $top
-                        } else {
-                            set cond [BuildICmp $bld IntNE $top [ConstInt $i32 0 0] ""]
-                        }
-                        BuildCondBr $bld $cond $block($tgt) $block($ipath($pc))
+                        $ops condBr $instruction true $ipath($pc)
                         set ends_with_jump($curr_block) 1
                     }
                     "jumpFalse" - "jumpFalse4" - "jumpFalse1" {
-                        set tgt [lindex $instruction 1 1]
-                        set top [$stack pop $i32]
-                        if {[GetIntTypeWidth [TypeOf $top]] == 1} {
-                            set cond $top
-                        } else {
-                            set cond [BuildICmp $bld IntNE $top [ConstInt $i32 0 0] ""]
-                        }
-                        BuildCondBr $bld $cond $block($ipath($pc)) $block($tgt)
+                        $ops condBr $instruction false $ipath($pc)
                         set ends_with_jump($curr_block) 1
                     }
                     "tryCvtToNumeric" {
-                        $stack push [$stack pop $i32]
+                        $stack push [$stack pop $int]
                     }
                     "startCommand" {
                         set tgt [lindex $instruction 1 1]
                         # Otherwise do nothing...
                     }
                     "jump" - "jump4" - "jump1" {
-                        set tgt [lindex $instruction 1 1]
-                        BuildBr $bld $block($tgt)
+                        $ops br $instruction
                         set ends_with_jump($curr_block) 1
                     }
                     "jumpTable" - "jumpTableNum" {
-                        set auxIdx [string trimleft [lindex $instruction 1] ?]
-                        set mapping [dict get [lindex $AUX $auxIdx] mapping]
-                        set sw [BuildSwitch $bld [$stack pop $i32] $block($ipath($pc)) [dict size $mapping]]
-                        dict for {key offset} $mapping {
-                            set tgt [expr {$pc + $offset}]
-                            AddCase $sw [ConstInt $i32 $key 0] $block($tgt)
-                        }
+                        $ops switch $pc $instruction $ipath($pc)
+                        set ends_with_jump($curr_block) 1
                     }
                     "invokeStk" - "invokeStk4" - "invokeStk1" {
-                        set objc [lindex $instruction 1]
-                        set objv {}
-                        set argl {}
-                        for {set i 0} {$i < ($objc-1)} {incr i} {
-                            lappend objv [$stack pop $i32]
-                            lappend argl $i32
-                        }
-                        set objv [lreverse $objv]
-                        set fptr [$stack pop $ptr]
-                        $stack push [BuildCall $bld [FunctionType $i32 $argl 0] $fptr $objv ""]
+                        $ops invoke $instruction
                     }
                     "pop" {
-                        $stack pop $i32
+                        $stack pop $int
                     }
                     "done" {
                         if {!$done_done} {
-                            BuildRet $bld [$stack top $i32]
-                            set ends_with_jump($curr_block) 1
+                            BuildRet $bld [$stack top $int]
                             set done_done 1
+                            set ends_with_jump($curr_block) 1
                         }
                     }
                     "nop" {
@@ -372,6 +425,7 @@ namespace eval llvmtcl {
                 }
             }
         }
+        $ops destroy
         # Set increment paths
         set maxpc [lindex $INSTS end-1]
         foreach {pc b} [array get block] {
