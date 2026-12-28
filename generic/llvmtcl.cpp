@@ -795,7 +795,7 @@ RunPasses(
 {
     if (objc != 5) {
 	Tcl_WrongNumArgs(interp, 1, objv,
-		"Module Passes TargetMachine PassBuilderOptions")
+		"Module Passes TargetMachine PassBuilderOptions");
 	return TCL_ERROR;
     }
     LLVMModuleRef M;
@@ -835,7 +835,7 @@ RunPassesOnFunction(
 {
     if (objc != 5) {
 	Tcl_WrongNumArgs(interp, 1, objv,
-		"Function Passes TargetMachine PassBuilderOptions")
+		"Function Passes TargetMachine PassBuilderOptions");
 	return TCL_ERROR;
     }
     llvm::Function *function;
