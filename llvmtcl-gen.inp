@@ -8,6 +8,7 @@ typedef LLVMModuleRef
 typedef LLVMUseRef
 typedef LLVMExecutionEngineRef
 typedef LLVMGenericValueRef
+typedef LLVMPassBuilderOptionsRef
 typedef LLVMPassManagerRef
 typedef LLVMTargetDataRef
 typedef LLVMTargetMachineRef
@@ -369,6 +370,24 @@ LLVMBool LLVMRunFunctionPassManager(LLVMPassManagerRef FPM, LLVMValueRef F);
 LLVMBool LLVMFinalizeFunctionPassManager(LLVMPassManagerRef FPM);
 rename LLVMDisposePassManager LLVMDisposePassManagerTcl
 void LLVMDisposePassManager(LLVMPassManagerRef PM);
+
+LLVMPassBuilderOptionsRef LLVMCreatePassBuilderOptions(void);
+void LLVMDisposePassBuilderOptions(LLVMPassBuilderOptionsRef Options);
+void LLVMPassBuilderOptionsSetAAPipeline(LLVMPassBuilderOptionsRef Options, const char * AAPipeline);
+void LLVMPassBuilderOptionsSetCallGraphProfile(LLVMPassBuilderOptionsRef Options, LLVMBool CallGraphProfile);
+void LLVMPassBuilderOptionsSetDebugLogging(LLVMPassBuilderOptionsRef Options, LLVMBool DebugLogging);
+void LLVMPassBuilderOptionsSetForgetAllSCEVInLoopUnroll(LLVMPassBuilderOptionsRef Options, LLVMBool ForgetAllSCEVInLoopUnroll);
+void LLVMPassBuilderOptionsSetInlinerThreshold(LLVMPassBuilderOptionsRef Options, int Threshold);
+void LLVMPassBuilderOptionsSetLicmMssaNoAccForPromotionCap(LLVMPassBuilderOptionsRef Options, unsigned LicmMssaNoAccForPromotionCap);
+void LLVMPassBuilderOptionsSetLicmMssaOptCap(LLVMPassBuilderOptionsRef Options, unsigned LicmMssaOptCap);
+void LLVMPassBuilderOptionsSetLoopInterleaving(LLVMPassBuilderOptionsRef Options, LLVMBool LoopInterleaving);
+void LLVMPassBuilderOptionsSetLoopUnrolling(LLVMPassBuilderOptionsRef Options, LLVMBool LoopUnrolling);
+void LLVMPassBuilderOptionsSetLoopVectorization(LLVMPassBuilderOptionsRef Options, LLVMBool LoopVectorization);
+void LLVMPassBuilderOptionsSetMergeFunctions(LLVMPassBuilderOptionsRef Options, LLVMBool MergeFunctions);
+void LLVMPassBuilderOptionsSetSLPVectorization(LLVMPassBuilderOptionsRef Options, LLVMBool SLPVectorization);
+void LLVMPassBuilderOptionsSetVerifyEach(LLVMPassBuilderOptionsRef Options, LLVMBool VerifyEach);
+// (added manually) LLVMErrorRef LLVMRunPasses(LLVMModuleRef M, const char *Passes, LLVMTargetMachineRef TM, LLVMPassBuilderOptionsRef Options);
+// (added manually) LLVMErrorRef LLVMRunPassesOnFunction(LLVMValueRef F, const char *Passes, LLVMTargetMachineRef TM, LLVMPassBuilderOptionsRef Options);
 
 int LLVMWriteBitcodeToFile(LLVMModuleRef M, const char *Path);
 

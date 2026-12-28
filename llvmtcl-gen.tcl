@@ -13,7 +13,7 @@ proc gen-arg {fargtype n on fargsl l} {
         "LLVMTypeRef" -
         "LLVMUseRef" -
         "LLVMPassManagerRef" -
-        "LLVMPassManagerBuilderRef" -
+        "LLVMPassBuilderOptionsRef" -
         "LLVMTargetDataRef" -
         "LLVMTargetMachineRef" -
         "LLVMModuleRef" {
@@ -129,8 +129,8 @@ proc gen-result {rtp rnm l} {
         "LLVMAttribute" -
         "LLVMTypeHandleRef" -
         "LLVMTypeRef" -
+        "LLVMPassBuilderOptionsRef" -
         "LLVMPassManagerRef" -
-        "LLVMPassManagerBuilderRef" -
         "LLVMTargetDatRef" -
         "LLVMTargetMachineRef" -
         "LLVMUseRef" -
@@ -301,8 +301,8 @@ proc gen_api_call {cf of l db} {
         "bool" -
         "LLVMModuleRef" -
         "LLVMGenericValueRef" -
+        "LLVMPassBuilderOptionsRef" -
         "LLVMPassManagerRef" -
-        "LLVMPassManagerBuilderRef" -
         "LLVMTargetDataRef" -
         "LLVMTargetMachineRef" -
         "LLVMUseRef" -

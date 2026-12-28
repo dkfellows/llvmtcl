@@ -780,6 +780,87 @@ StoreExternalStringInTclVar(
 /*
  * ------------------------------------------------------------------------
  *
+ * RunPasses --
+ *	Embedding of LLVMRunPasses that handles the LLVMErrorRef result
+ *	correctly.
+ *
+ * ------------------------------------------------------------------------
+ */
+static int
+RunPasses(
+    void *clientData,
+    Tcl_Interp *interp,
+    int objc,
+    Tcl_Obj *const objv[])
+{
+    if (objc != 5) {
+	Tcl_WrongNumArgs(interp, 1, objv,
+		"Module Passes TargetMachine PassBuilderOptions")
+	return TCL_ERROR;
+    }
+    LLVMModuleRef M;
+    if (GetLLVMModuleRefFromObj(interp, objv[1], M) != TCL_OK)
+	return TCL_ERROR;
+    const char *passes = Tcl_GetString(objv[2]);
+    LLVMTargetMachineRef TM;
+    if (GetLLVMTargetMachineRefFromObj(interp, objv[3], TM) != TCL_OK)
+	return TCL_ERROR;
+    LLVMPassBuilderOptionsRef Options;
+    if (GetLLVMPassBuilderOptionsRefFromObj(interp, objv[4], Options) != TCL_OK)
+	return TCL_ERROR;
+    LLVMErrorRef err = LLVMRunPasses(M, passes, TM, Options);
+    if (err) {
+	Tcl_SetObjResult(interp, Tcl_NewStringObj(LLVMGetErrorMessage(err), -1));
+	return TCL_ERROR;
+    }
+    return TCL_OK;
+}
+
+/*
+ * ------------------------------------------------------------------------
+ *
+ * RunPasses --
+ *	Embedding of LLVMRunPassesOnFunction that handles the LLVMErrorRef
+ *	result correctly, and forces (non-lethally) the function value to
+ *	really be a function.
+ *
+ * ------------------------------------------------------------------------
+ */
+static int
+RunPassesOnFunction(
+    void *clientData,
+    Tcl_Interp *interp,
+    int objc,
+    Tcl_Obj *const objv[])
+{
+    if (objc != 5) {
+	Tcl_WrongNumArgs(interp, 1, objv,
+		"Function Passes TargetMachine PassBuilderOptions")
+	return TCL_ERROR;
+    }
+    llvm::Function *function;
+    if (GetValueFromObj(interp, objv[1],
+	"can only run passes on a function", function) != TCL_OK)
+        return TCL_ERROR;
+    LLVMValueRef F = llvm::wrap(function);
+    const char *passes = Tcl_GetString(objv[2]);
+    LLVMTargetMachineRef TM;
+    if (GetLLVMTargetMachineRefFromObj(interp, objv[3], TM) != TCL_OK)
+	return TCL_ERROR;
+    LLVMPassBuilderOptionsRef Options;
+    if (GetLLVMPassBuilderOptionsRefFromObj(interp, objv[4], Options) != TCL_OK)
+	return TCL_ERROR;
+    LLVMErrorRef err = LLVMRunPassesOnFunction(F, passes, TM, Options);
+    if (err) {
+	Tcl_SetObjResult(interp, Tcl_NewStringObj(LLVMGetErrorMessage(err), -1));
+	return TCL_ERROR;
+    }
+    return TCL_OK;
+}
+
+/*
+ * ------------------------------------------------------------------------
+ *
  * DefineCommand --
  *	Convenience function that creates Tcl commands.
  *
@@ -837,6 +918,8 @@ DLLEXPORT int Llvmtcl_Init(Tcl_Interp *interp)
     LLVMObjCmd("llvmtcl::ConstNone", ConstNone);
     LLVMObjCmd("llvmtcl::VerifyModule", VerifyModule);
     LLVMObjCmd("llvmtcl::VerifyFunction", VerifyFunction);
+    LLVMObjCmd("llvmtcl::RunPasses", RunPasses);
+    LLVMObjCmd("llvmtcl::RunPassesOnFunction", RunPassesOnFunction);
     LLVMObjCmd("llvmtcl::CreateGenericValueOfTclInterp",
 	    CreateGenericValueOfTclInterp);
     LLVMObjCmd("llvmtcl::CreateGenericValueOfTclObj",
