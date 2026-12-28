@@ -144,13 +144,12 @@ namespace eval llvmtcl {
     }
 
     oo::class create Tcl2LLVMOpcodeHandlers {
-        variable bld stack int ptr vars block
+        variable bld stack int ptr
         constructor {builder stackframe intType ptrType} {
             set bld $builder
             set stack $stackframe
             set int $intType
             set ptr $ptrType
-            my eval {upvar 2 vars vars}
         }
 
         method unary {operator} {
@@ -168,28 +167,32 @@ namespace eval llvmtcl {
         }
 
         method load {instruction} {
+            upvar 1 vars v
             set idx [string trimleft [lindex $instruction 1] %]
-            $stack push [BuildLoad $bld $ptr $vars($idx) ""]
+            $stack push [BuildLoad $bld $ptr $v($idx) ""]
         }
         method store {instruction} {
+            upvar 1 vars v
             set val [$stack top $int]
             set idx [string trimleft [lindex $instruction 1] %]
-            if {[info exists vars($idx)]} {
-                set var $vars($idx)
+            if {[info exists v($idx)]} {
+                set var $v($idx)
             } else {
                 set var [BuildAlloca $bld $int ""]
             }
             BuildStore $bld $val $var
-            set vars($idx) $var
+            set v($idx) $var
         }
         method incr {instruction} {
+            upvar 1 vars v
             set idx [string trimleft [lindex $instruction 1] %]
-            set var $vars($idx)
+            set var $v($idx)
             BuildStore $bld [BuildAdd $bld [BuildLoad $bld $int $var ""] [$stack top $int] ""] $var
         }
         method incr-immediate {instruction} {
+            upvar 1 vars v
             set idx [string trimleft [lindex $instruction 1] %]
-            set var $vars($idx)
+            set var $v($idx)
             set i [lindex $instruction 2]
             set s [BuildAdd $bld [BuildLoad $bld $int $var ""] [ConstInt $int $i 0] ""]
             $stack push $s
@@ -211,11 +214,12 @@ namespace eval llvmtcl {
         }
 
         method br {instruction} {
+            upvar 1 block b
             set tgt [lindex $instruction 1 1]
-            BuildBr $bld $block($tgt)
+            BuildBr $bld $b($tgt)
         }
         method condBr {instruction mode next} {
-            upvar 1 ipath ipath
+            upvar 1 block b
             set tgt [lindex $instruction 1 1]
             set top [$stack pop $int]
             if {[GetIntTypeWidth [TypeOf $top]] == 1} {
@@ -224,24 +228,25 @@ namespace eval llvmtcl {
                 set cond [BuildICmp $bld IntNE $top [ConstInt $int 0 0] ""]
             }
             if {$mode} {
-                BuildCondBr $bld $cond $block($tgt) $block($next)
+                BuildCondBr $bld $cond $b($tgt) $b($next)
             } else {
-                BuildCondBr $bld $cond $block($next) $block($tgt)
+                BuildCondBr $bld $cond $b($next) $b($tgt)
             }
         }
         method switch {pc instruction next} {
-            upvar 1 AUX AUX
+            upvar 1 AUX AUX block b
             set auxIdx [string trimleft [lindex $instruction 1] ?]
             set mapping [dict get [lindex $AUX $auxIdx] mapping]
-            set sw [BuildSwitch $bld [$stack pop $int] $block($next) [dict size $mapping]]
+            set sw [BuildSwitch $bld [$stack pop $int] $b($next) [dict size $mapping]]
             dict for {key offset} $mapping {
                 set tgt [expr {$pc + $offset}]
-                AddCase $sw [ConstInt $int $key 0] $block($tgt)
+                AddCase $sw [ConstInt $int $key 0] $b($tgt)
             }
         }
 
         method invoke {instruction} {
             set argc [expr {[lindex $instruction 1] - 1}]
+            # set arguments [lmap i [lseq $argc] {$stack pop $int}]
             set arguments [list]
             for {set i 0} {$i < $argc} {incr i} {
                 lappend arguments [$stack pop $int]

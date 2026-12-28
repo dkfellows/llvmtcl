@@ -810,19 +810,24 @@ RunPasses(
 	return TCL_ERROR;
     LLVMErrorRef err = LLVMRunPasses(M, passes, TM, Options);
     if (err) {
-	Tcl_SetObjResult(interp, Tcl_NewStringObj(LLVMGetErrorMessage(err), -1));
+	char *msg = LLVMGetErrorMessage(err);
+	Tcl_SetObjResult(interp, Tcl_NewStringObj(msg, -1));
+        LLVMDisposeErrorMessage(msg);
 	return TCL_ERROR;
     }
     return TCL_OK;
 }
 
+#if 0
 /*
  * ------------------------------------------------------------------------
  *
- * RunPasses --
+ * RunPassesOnFunction --
  *	Embedding of LLVMRunPassesOnFunction that handles the LLVMErrorRef
  *	result correctly, and forces (non-lethally) the function value to
  *	really be a function.
+ *
+ * Not present in LLVM 18.
  *
  * ------------------------------------------------------------------------
  */
@@ -852,11 +857,14 @@ RunPassesOnFunction(
 	return TCL_ERROR;
     LLVMErrorRef err = LLVMRunPassesOnFunction(F, passes, TM, Options);
     if (err) {
-	Tcl_SetObjResult(interp, Tcl_NewStringObj(LLVMGetErrorMessage(err), -1));
+	char *msg = LLVMGetErrorMessage(err);
+	Tcl_SetObjResult(interp, Tcl_NewStringObj(msg, -1));
+        LLVMDisposeErrorMessage(msg);
 	return TCL_ERROR;
     }
     return TCL_OK;
 }
+#endif
 
 /*
  * ------------------------------------------------------------------------
@@ -919,7 +927,9 @@ DLLEXPORT int Llvmtcl_Init(Tcl_Interp *interp)
     LLVMObjCmd("llvmtcl::VerifyModule", VerifyModule);
     LLVMObjCmd("llvmtcl::VerifyFunction", VerifyFunction);
     LLVMObjCmd("llvmtcl::RunPasses", RunPasses);
+#if 0
     LLVMObjCmd("llvmtcl::RunPassesOnFunction", RunPassesOnFunction);
+#endif
     LLVMObjCmd("llvmtcl::CreateGenericValueOfTclInterp",
 	    CreateGenericValueOfTclInterp);
     LLVMObjCmd("llvmtcl::CreateGenericValueOfTclObj",

@@ -373,7 +373,7 @@ void LLVMDisposePassManager(LLVMPassManagerRef PM);
 
 LLVMPassBuilderOptionsRef LLVMCreatePassBuilderOptions(void);
 void LLVMDisposePassBuilderOptions(LLVMPassBuilderOptionsRef Options);
-void LLVMPassBuilderOptionsSetAAPipeline(LLVMPassBuilderOptionsRef Options, const char * AAPipeline);
+// (not in LLVM 18) void LLVMPassBuilderOptionsSetAAPipeline(LLVMPassBuilderOptionsRef Options, const char * AAPipeline);
 void LLVMPassBuilderOptionsSetCallGraphProfile(LLVMPassBuilderOptionsRef Options, LLVMBool CallGraphProfile);
 void LLVMPassBuilderOptionsSetDebugLogging(LLVMPassBuilderOptionsRef Options, LLVMBool DebugLogging);
 void LLVMPassBuilderOptionsSetForgetAllSCEVInLoopUnroll(LLVMPassBuilderOptionsRef Options, LLVMBool ForgetAllSCEVInLoopUnroll);
