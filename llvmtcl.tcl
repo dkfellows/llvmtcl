@@ -75,12 +75,12 @@ namespace eval llvmtcl {
             set bld $builder
             set int [Int32Type]
             set ptr [PointerType $int 0]
-            set at [ArrayType $ptr $size]
-            set stack [BuildArrayAlloca $bld $at [ConstInt $int 1 0] "stack"]
-            set stackPointer [BuildAlloca $bld $int "stackPointer"]
             set constants(0) [ConstInt $int 0 0]
             set constants(1) [ConstInt $int 1 0]
             set constants(-1) [ConstInt $int -1 0]
+            set at [ArrayType $ptr $size]
+            set stack [BuildArrayAlloca $bld $at $constants(1) "stack"]
+            set stackPointer [BuildAlloca $bld $int "stackPointer"]
             BuildStore $bld $constants(0) $stackPointer
         }
         method push {val} {
@@ -150,6 +150,7 @@ namespace eval llvmtcl {
         # Most of the code to translate Tcl opcodes, with some isolation for sanity.
         variable bld stack int ptr
         constructor {builder stackframe intType ptrType} {
+            namespace path ::llvmtcl
             set bld $builder
             set stack $stackframe
             set int $intType
