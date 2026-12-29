@@ -65,7 +65,10 @@ namespace eval llvmtcl {
         return [GenericValueToInt [RunFunction $EE $f $largs] 0]
     }
 
-    oo::class create Stack {
+    oo::class create _Stack {
+        # Implementation of a stack; needs an estimate of the stack depth, but
+        # as long as it is big enough (and can be a massive overestimate), it
+        # will do.
         variable bld stack stackPointer constants int ptr at
         constructor {builder {size 1000}} {
             namespace path ::llvmtcl
@@ -143,7 +146,8 @@ namespace eval llvmtcl {
         ge IntGE
     }
 
-    oo::class create Tcl2LLVMOpcodeHandlers {
+    oo::class create _OpcodeHandlers {
+        # Most of the code to translate Tcl opcodes, with some isolation for sanity.
         variable bld stack int ptr
         constructor {builder stackframe intType ptrType} {
             set bld $builder
@@ -270,7 +274,7 @@ namespace eval llvmtcl {
         set ptr [PointerType $int 0]
 
         if {![info exists utils_added($m)] || !$utils_added($m)} {
-            AddTcl2LLVMUtils $m
+            _add-utils $m
         }
         # Disassemble the proc
         set dasm [tcl::unsupported::getbytecode proc $procName]
@@ -293,7 +297,103 @@ namespace eval llvmtcl {
             return $funcar($m,$procName)
         }
         set func $funcar($m,$procName)
-        # Create basic blocks
+        _make-blocks $INSTS $AUX $func
+        array set terminated {}
+        PositionBuilderAtEnd $bld $block(0)
+        set curr_block $block(0)
+        # Create stack and stack pointer
+        set stack [_Stack new $bld]
+        # Load arguments into llvm, allocate space for slots
+        _init-vars $bld $func $VARS $int
+        # Convert Tcl parse output
+        set ops [_OpcodeHandlers new $bld $stack $int $ptr]
+        foreach {pc instruction} $INSTS {
+            set opcode [lindex $instruction 0]
+            if {[info exists block($pc)]} {
+                PositionBuilderAtEnd $bld $block($pc)
+                set curr_block $block($pc)
+            }
+            set terminated($curr_block) 0
+            switch -exact -- $opcode {
+                "loadScalar" - "loadScalar1" - "loadScalar4" {
+                    $ops load $instruction
+                }
+                "storeScalar" - "storeScalar1" - "storeScalar4" {
+                    $ops store $instruction
+                }
+                "incrScalar" - "incrScalar4" - "incrScalar1" {
+                    $ops incr $instruction
+                }
+                "incrScalarImm" - "incrScalar1Imm" {
+                    $ops incr-immediate $instruction
+                }
+                "push" - "push1" - "push4" {
+                    $ops push $instruction
+                }
+                "jumpTrue" - "jumpTrue4" - "jumpTrue1" {
+                    $ops condBr $instruction true $ipath($pc)
+                    set terminated($curr_block) 1
+                }
+                "jumpFalse" - "jumpFalse4" - "jumpFalse1" {
+                    $ops condBr $instruction false $ipath($pc)
+                    set terminated($curr_block) 1
+                }
+                "tryCvtToNumeric" {
+                    $stack push [$stack pop $int]
+                }
+                "startCommand" {
+                    set tgt [lindex $instruction 1 1]
+                    # Otherwise do nothing...
+                }
+                "jump" - "jump4" - "jump1" {
+                    $ops br $instruction
+                    set terminated($curr_block) 1
+                }
+                "jumpTable" - "jumpTableNum" {
+                    $ops switch $pc $instruction $ipath($pc)
+                    set terminated($curr_block) 1
+                }
+                "invokeStk" - "invokeStk4" - "invokeStk1" {
+                    $ops invoke $instruction
+                }
+                "pop" {
+                    $stack pop $int
+                }
+                "done" {
+                    if {!$terminated($curr_block)} {
+                        BuildRet $bld [$stack top $int]
+                        set terminated($curr_block) 1
+                    }
+                }
+                "nop" {
+                }
+                default {
+                    if {[info exists unaryOp($opcode)]} {
+                        $ops unary $unaryOp($opcode)
+                    } elseif {[info exists binaryOp($opcode)]} {
+                        $ops binary $binaryOp($opcode)
+                    } elseif {[info exists comparison($opcode)]} {
+                        $ops comparison $comparison($opcode)
+                    } else {
+                        error "unknown bytecode '$opcode' in '$instruction'"
+                    }
+                }
+            }
+        }
+        $ops destroy
+        # Set increment paths
+        _close-blocks $bld [lindex $INSTS end-1]
+        # Cleanup and return
+        $stack destroy
+        DisposeBuilder $bld
+        return $func
+    }
+
+    # Helper functions, should not be called directly
+
+    proc _make-blocks {INSTS AUX func} {
+        # Create basic blocks.
+        upvar 1 block block ipath ipath
         set block(0) [AppendBasicBlock $func "block0"]
         set next_is_ipath -1
         foreach {pc instruction} $INSTS {
@@ -328,11 +428,25 @@ namespace eval llvmtcl {
                 }
             }
         }
-        PositionBuilderAtEnd $bld $block(0)
-        set curr_block $block(0)
-        # Create stack and stack pointer
-        set stack [Stack new $bld]
-        # Load arguments into llvm, allocate space for slots
+    }
+    proc _close-blocks {bld maxpc} {
+        # Set increment paths.
+        upvar 1 block block terminated terminated
+        foreach {pc b} [array get block] {
+            if {![info exists terminated($b)] || !$terminated($b)} {
+                for {set tpc [expr {int($pc) + 1}]} {$tpc <= $maxpc} {incr tpc} {
+                    if {[info exists block($tpc)]} {
+                        PositionBuilderAtEnd $bld $b
+                        BuildBr $bld $block($tpc)
+                        break
+                    }
+                }
+            }
+        }
+    }
+    proc _init-vars {bld func VARS int} {
+        # Load arguments into llvm slots.
+        upvar 1 vars vars
         set n 0
         foreach varinfo $VARS {
             lassign $varinfo flags name
@@ -348,121 +462,27 @@ namespace eval llvmtcl {
                 incr n
             } else {
                 # Other types of variable aren't handled...
-                error "Unhandled variable type for '$name'"
+                return -code error "Unhandled variable type for '$name'"
             }
         }
-        # Convert Tcl parse output
-        set done_done 0
-        set ops [Tcl2LLVMOpcodeHandlers new $bld $stack $int $ptr]
-        foreach {pc instruction} $INSTS {
-            set opcode [lindex $instruction 0]
-            if {[info exists block($pc)]} {
-                PositionBuilderAtEnd $bld $block($pc)
-                set curr_block $block($pc)
-                set done_done 0
-            }
-            set ends_with_jump($curr_block) 0
-            unset -nocomplain tgt
-            if {[info exists unaryOp($opcode)]} {
-                $ops unary $unaryOp($opcode)
-            } elseif {[info exists binaryOp($opcode)]} {
-                $ops binary $binaryOp($opcode)
-            } elseif {[info exists comparison($opcode)]} {
-                $ops comparison $comparison($opcode)
-            } else {
-                switch -exact -- $opcode {
-                    "loadScalar" - "loadScalar1" - "loadScalar4" {
-                        $ops load $instruction
-                    }
-                    "storeScalar" - "storeScalar1" - "storeScalar4" {
-                        $ops store $instruction
-                    }
-                    "incrScalar" - "incrScalar4" - "incrScalar1" {
-                        $ops incr $instruction
-                    }
-                    "incrScalarImm" - "incrScalar1Imm" {
-                        $ops incr-immediate $instruction
-                    }
-                    "push" - "push1" - "push4" {
-                        $ops push $instruction
-                    }
-                    "jumpTrue" - "jumpTrue4" - "jumpTrue1" {
-                        $ops condBr $instruction true $ipath($pc)
-                        set ends_with_jump($curr_block) 1
-                    }
-                    "jumpFalse" - "jumpFalse4" - "jumpFalse1" {
-                        $ops condBr $instruction false $ipath($pc)
-                        set ends_with_jump($curr_block) 1
-                    }
-                    "tryCvtToNumeric" {
-                        $stack push [$stack pop $int]
-                    }
-                    "startCommand" {
-                        set tgt [lindex $instruction 1 1]
-                        # Otherwise do nothing...
-                    }
-                    "jump" - "jump4" - "jump1" {
-                        $ops br $instruction
-                        set ends_with_jump($curr_block) 1
-                    }
-                    "jumpTable" - "jumpTableNum" {
-                        $ops switch $pc $instruction $ipath($pc)
-                        set ends_with_jump($curr_block) 1
-                    }
-                    "invokeStk" - "invokeStk4" - "invokeStk1" {
-                        $ops invoke $instruction
-                    }
-                    "pop" {
-                        $stack pop $int
-                    }
-                    "done" {
-                        if {!$done_done} {
-                            BuildRet $bld [$stack top $int]
-                            set done_done 1
-                            set ends_with_jump($curr_block) 1
-                        }
-                    }
-                    "nop" {
-                    }
-                    default {
-                        error "unknown bytecode '$opcode' in '$instruction'"
-                    }
-                }
-            }
-        }
-        $ops destroy
-        # Set increment paths
-        set maxpc [lindex $INSTS end-1]
-        foreach {pc b} [array get block] {
-            PositionBuilderAtEnd $bld $b
-            if {![info exists ends_with_jump($b)] || !$ends_with_jump($b)} {
-                for {set tpc [expr {int($pc) + 1}]} {$tpc <= $maxpc} {incr tpc} {
-                    if {[info exists block($tpc)]} {
-                        BuildBr $bld $block($tpc)
-                        break
-                    }
-                }
-            }
-        }
-        # Cleanup and return
-        $stack destroy
-        DisposeBuilder $bld
-        return $func
     }
 
-    # Helper functions, should not be called directly
-
-    proc AddTcl2LLVMUtils {m} {
+    proc _add-utils {module} {
+        # Add various utility functions.
         variable funcar
         variable utils_added
         set bld [CreateBuilder]
+
         set ft [FunctionType [Int32Type] [list [Int32Type]] 0]
-        set func [AddFunction $m "llvm_mathfunc_int" $ft]
-        set funcar($m,tcl::mathfunc::int) $func
+        set func [AddFunction $module "llvm_mathfunc_int" $ft]
+        set funcar($module,tcl::mathfunc::int) $func
+
+        # int() is a trivial function that just returns its argument.
         set block [AppendBasicBlock $func "block"]
         PositionBuilderAtEnd $bld $block
         BuildRet $bld [GetParam $func 0]
         DisposeBuilder $bld
-        set utils_added($m) 1
+
+        set utils_added($module) 1
     }
 }
