@@ -10,17 +10,10 @@ namespace eval llvmtcl {
     # The host target.
     variable TARGET_TRIPLE [GetHostTriple]
 
-    proc _ExecutionEngine {m} {
-        # Construct an execution engine for the module.
-        lassign [CreateExecutionEngineForModule $m] rt EE msg
-        if {$rt} {
-            return -code error $msg
-        }
-        return $EE
-    }
-    proc _Optimize {m tmVar pboVar options body} {
+    proc _WithOptions {pboVar options script} {
         # Set up the environment for running optimisation passes.
-        upvar 1 $tmVar tm $pboVar pbo
+        variable TARGET_TRIPLE
+        upvar 1 $pboVar pbo
         set OPTIONS {
             -callgraphprofile -debuglogging
             -forgetallscevinloopunroll -inlinerthreshold
@@ -74,10 +67,7 @@ namespace eval llvmtcl {
                     error "No such option: $opt"
                 }
             }
-            # TODO: process the options
         }
-        set EE [_ExecutionEngine $m]
-        set tm [GetExecutionEngineTargetMachine $EE]
         try {
             uplevel 1 $body
         } finally {
@@ -86,21 +76,26 @@ namespace eval llvmtcl {
     }
     proc OptimizeModule {m optimizeLevel args} {
         # Optimise a whole module.
+        variable TARGET_TRIPLE
         if {![string is integer -strict $optimizeLevel]} {
             return -code error "optimizeLevel must be an integer"
         }
-        _Optimize $m tm pbo $args {
+        set tm [MakeTargetMachine $TARGET_TRIPLE]
+        _WithOptions pbo $args {
             RunPasses $m default<O$optimizeLevel> $tm $pbo
         }
     }
 
     proc OptimizeFunction {f optimizeLevel args} {
         # Optimise an individual function. DISABLED FOR NOW.
+        variable TARGET_TRIPLE
         if {![string is integer -strict $optimizeLevel]} {
             return -code error "optimizeLevel must be an integer"
         }
-        _Optimize [GetGlobalParent $f] tm pbo $args {
-            if 0 {
+        set tm [MakeTargetMachine $TARGET_TRIPLE]
+        _WithOptions pbo $args {
+            # Enable this when the required underlying command is defined.
+            if {[info commands ::llvmtcl::RunPassesOnFunction] ne ""} {
                 RunPassesOnFunction $f default<O$optimizeLevel> $tm $pbo
             }
         }
@@ -108,8 +103,6 @@ namespace eval llvmtcl {
 
     proc Optimize {m funcList args} {
         # Optimise a module, with particular focus on specific functions.
-        variable TARGET_TRIPLE
-        SetTarget $m $TARGET_TRIPLE
         if {![llength $funcList]} {
             # List the functions in the module
             lappend funcList [set f [GetFirstFunction $m]]
@@ -131,7 +124,10 @@ namespace eval llvmtcl {
         variable TARGET_TRIPLE
         set m [GetGlobalParent $f]
         SetTarget $m $TARGET_TRIPLE
-        set EE [_ExecutionEngine $m]
+        lassign [CreateExecutionEngineForModule $m] rt EE msg
+        if {$rt} {
+            return -code error $msg
+        }
         set largs [lmap arg $args {CreateGenericValueOfInt [Int32Type] $arg 0}]
         return [GenericValueToInt [RunFunction $EE $f $largs] 0]
     }
