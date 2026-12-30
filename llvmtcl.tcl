@@ -7,61 +7,132 @@ namespace eval llvmtcl {
         namespace export *
         namespace ensemble create
     }
+    # The host target.
+    variable TARGET_TRIPLE [GetHostTriple]
 
-    proc _InitPassManagerBuilder {optimizeLevel type pm} {
-        puts stderr "WARNING: _InitPassManagerBuilder is broken"
-        set bld [PassManagerBuilderCreate]
-        PassManagerBuilderSetOptLevel $bld $optimizeLevel
-        PassManagerBuilderSetDisableUnrollLoops $bld [expr {$optimizeLevel == 0}]
-        if {$optimizeLevel > 1} {
-            PassManagerBuilderSetDisableUnrollLoops $bld 0
-            PassManagerBuilderUseInlinerWithThreshold $bld [expr {$optimizeLevel > 2 ? 275 : 225 }]
-        }
-        PassManagerBuilderPopulate${type}PassManager $bld $pm
-    }
-
-    proc OptimizeModule {m optimizeLevel} {
-        set pm [CreatePassManager]
-        try {
-            if 0 {
-                # TODO: Replace with PassBuilder system...
-                _InitPassManagerBuilder $optimizeLevel Module $pm
-            }
-            RunPassManager $pm $m
-        } finally {
-            DisposePassManager $pm
-        }
-    }
-
-    proc OptimizeFunction {m f optimizeLevel} {
-        set fpm [CreateFunctionPassManagerForModule $m]
-        try {
-            if 0 {
-                # TODO: Replace with PassBuilder system...
-                _InitPassManagerBuilder $optimizeLevel Function $fpm
-            }
-            InitializeFunctionPassManager $fpm
-            RunFunctionPassManager $fpm $f
-            FinalizeFunctionPassManager $fpm
-        } finally {
-            DisposePassManager $fpm
-        }
-    }
-
-    proc Optimize {m funcList} {
-        foreach f $funcList {
-            OptimizeFunction $m $f 3
-        }
-        OptimizeModule $m 3
-    }
-
-    proc Execute {m f args} {
-        SetTarget $m X86
+    proc _ExecutionEngine {m} {
+        # Construct an execution engine for the module.
         lassign [CreateExecutionEngineForModule $m] rt EE msg
-        set largs {}
-        foreach arg $args {
-            lappend largs [CreateGenericValueOfInt [Int32Type] $arg 0]
+        if {$rt} {
+            return -code error $msg
         }
+        return $EE
+    }
+    proc _Optimize {m tmVar pboVar options body} {
+        # Set up the environment for running optimisation passes.
+        upvar 1 $tmVar tm $pboVar pbo
+        set OPTIONS {
+            -callgraphprofile -debuglogging
+            -forgetallscevinloopunroll -inlinerthreshold
+            -licmmssanoaccforpromotioncap -licmmssaoptcap
+            -loopinterleaving -loopunrolling -loopvectorization
+            -mergefunctions -slpvectorization -verifyeach
+        }
+        set pbo [CreatePassBuilderOptions]
+        foreach {opt value} $options {
+            switch [::tcl::prefix match $OPTIONS $opt] {
+                -PassBuilderOptionsSetAAPipeline {
+                    PassBuilderOptionsSetAAPipeline $pbo $value
+                }
+                -callgraphprofile {
+                    PassBuilderOptionsSetCallGraphProfile $pbo $value
+                }
+                -debuglogging {
+                    PassBuilderOptionsSetDebugLogging $pbo $value
+                }
+                -forgetallscevinloopunroll {
+                    PassBuilderOptionsSetForgetAllSCEVInLoopUnroll $pbo $value
+                }
+                -inlinerthreshold {
+                    PassBuilderOptionsSetInlinerThreshold $pbo $value
+                }
+                -licmmssanoaccforpromotioncap {
+                    PassBuilderOptionsSetLicmMssaNoAccForPromotionCap $pbo $value
+                }
+                -licmmssaoptcap {
+                    PassBuilderOptionsSetLicmMssaOptCap $pbo $value
+                }
+                -loopinterleaving {
+                    PassBuilderOptionsSetLoopInterleaving $pbo $value
+                }
+                -loopunrolling {
+                    PassBuilderOptionsSetLoopUnrolling $pbo $value
+                }
+                -loopvectorization {
+                    PassBuilderOptionsSetLoopVectorization $pbo $value
+                }
+                -mergefunctions {
+                    PassBuilderOptionsSetMergeFunctions $pbo $value
+                }
+                -slpvectorization {
+                    PassBuilderOptionsSetSLPVectorization $pbo $value
+                }
+                -verifyeach {
+                    PassBuilderOptionsSetVerifyEach $pbo $value
+                }
+                default {
+                    error "No such option: $opt"
+                }
+            }
+            # TODO: process the options
+        }
+        set EE [_ExecutionEngine $m]
+        set tm [GetExecutionEngineTargetMachine $EE]
+        try {
+            uplevel 1 $body
+        } finally {
+            DisposePassBuilderOptions $pbo
+        }
+    }
+    proc OptimizeModule {m optimizeLevel args} {
+        # Optimise a whole module.
+        if {![string is integer -strict $optimizeLevel]} {
+            return -code error "optimizeLevel must be an integer"
+        }
+        _Optimize $m tm pbo $args {
+            RunPasses $m default<O$optimizeLevel> $tm $pbo
+        }
+    }
+
+    proc OptimizeFunction {f optimizeLevel args} {
+        # Optimise an individual function. DISABLED FOR NOW.
+        if {![string is integer -strict $optimizeLevel]} {
+            return -code error "optimizeLevel must be an integer"
+        }
+        _Optimize [GetGlobalParent $f] tm pbo $args {
+            if 0 {
+                RunPassesOnFunction $f default<O$optimizeLevel> $tm $pbo
+            }
+        }
+    }
+
+    proc Optimize {m funcList args} {
+        # Optimise a module, with particular focus on specific functions.
+        variable TARGET_TRIPLE
+        SetTarget $m $TARGET_TRIPLE
+        if {![llength $funcList]} {
+            # List the functions in the module
+            lappend funcList [set f [GetFirstFunction $m]]
+            for {set last [GetLastFunction $m]} {$f ne $last} {} {
+                lappend funcList [set f [GetNextFunction $f]]
+            }
+        }
+        foreach f $funcList {
+            if {$m ne [GetGlobalParent $f]} {
+                error "Inconsistent parentage for $f"
+            }
+            OptimizeFunction $f 3 {*}$args
+        }
+        OptimizeModule $m 3 {*}$args
+    }
+
+    proc Execute {f args} {
+        # Execute a function.
+        variable TARGET_TRIPLE
+        set m [GetGlobalParent $f]
+        SetTarget $m $TARGET_TRIPLE
+        set EE [_ExecutionEngine $m]
+        set largs [lmap arg $args {CreateGenericValueOfInt [Int32Type] $arg 0}]
         return [GenericValueToInt [RunFunction $EE $f $largs] 0]
     }
 
@@ -263,7 +334,7 @@ namespace eval llvmtcl {
         }
     }
 
-    proc Tcl2LLVM {m procName {functionDeclarationOnly 0}} {
+    proc Tcl2LLVM {m procName {functionDeclarationOnly 0} {intWidth 32}} {
         # TODO: Fix for 9.0 and later
         variable funcar
         variable utils_added
@@ -271,14 +342,14 @@ namespace eval llvmtcl {
         variable unaryOp
         variable comparison
 
-        set int [Int32Type]
+        set int [IntType $intWidth]
         set ptr [PointerType $int 0]
 
         if {![info exists utils_added($m)] || !$utils_added($m)} {
             _add-utils $m
         }
-        # Disassemble the proc
-        set dasm [tcl::unsupported::getbytecode proc $procName]
+        # Disassemble the proc, with name resolution in the caller's context.
+        set dasm [uplevel 1 [list ::tcl::unsupported::getbytecode proc $procName]]
         dict update dasm \
             variables VARS instructions INSTS literals LITS auxiliary AUX {}
 
