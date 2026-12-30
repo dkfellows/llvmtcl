@@ -41,7 +41,7 @@ tcltest::test api-1 {build an example with llvm C api wrapper and execute it} -b
     set result {}
     lappend result [llvmtcl GenericValueToInt $res 0]
     # Optimize
-    llvmtcl OptimizeFunction $m $plus10 3
+    llvmtcl OptimizeFunction $plus10 3
     llvmtcl OptimizeModule $m 3
     # Execute optimized code
     set res [llvmtcl RunFunction $EE $plus10 $i]
@@ -116,8 +116,8 @@ tcltest::test api-2 {build an example with llvm C api wrapper and execute it} -b
 
     # Optimize functions and module
     for {set t 0} {$t < 10} {incr t} {
-	llvmtcl OptimizeFunction $m $fac 3
-	llvmtcl OptimizeFunction $m $fac10 3
+	llvmtcl OptimizeFunction $fac 3
+	llvmtcl OptimizeFunction $fac10 3
 	llvmtcl OptimizeModule $m 3
     }
 

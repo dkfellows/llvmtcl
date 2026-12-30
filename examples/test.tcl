@@ -85,9 +85,9 @@ puts [time {llvmtcl RunFunction $EE $fac10 {}} 1000]
 set td [llvmtcl CreateTargetData ""]
 llvmtcl SetDataLayout $m [llvmtcl CopyStringRepOfTargetData $td]
 for {set t 0} {$t < 10} {incr t} {
-    llvmtcl OptimizeFunction $m $fac 3 $td
-    llvmtcl OptimizeFunction $m $fac10 3 $td
-    llvmtcl OptimizeModule $m 3 $td
+    llvmtcl OptimizeFunction $fac 3
+    llvmtcl OptimizeFunction $fac10 3
+    llvmtcl OptimizeModule $m 3
 }
 
 # Write llvmtcl  bit code to file

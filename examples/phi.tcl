@@ -84,8 +84,8 @@ foreach v {10 -10} {
 # Optimize functions and module
 set td [llvmtcl CreateTargetData ""]
 llvmtcl SetDataLayout $m [llvmtcl CopyStringRepOfTargetData $td]
-llvmtcl OptimizeFunction $m $test 3 $td
-llvmtcl OptimizeModule $m 3 $td
+llvmtcl OptimizeFunction $test 3
+llvmtcl OptimizeModule $m 3
 
 # Write llvmtcl bit code to file
 llvmtcl WriteBitcodeToFile $m test-optimized.bc

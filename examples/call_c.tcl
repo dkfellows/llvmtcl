@@ -36,8 +36,8 @@ llvmtcl BuildRet $bld $rt3
 puts [llvmtcl DumpModule $m]
 llvmtcl VerifyModule $m
 
-llvmtcl OptimizeFunction $m $wtest 3 $td
-llvmtcl OptimizeModule $m 3 $td
+llvmtcl OptimizeFunction $wtest 3
+llvmtcl OptimizeModule $m 3
 puts [llvmtcl DumpModule $m]
 
 # Execute
