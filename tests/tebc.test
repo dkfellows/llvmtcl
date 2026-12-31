@@ -33,6 +33,7 @@ tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setu
     set f [llvmtcl Tcl2LLVM $m "test"]
     llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
+    puts [llvm DumpModule $m]
     set result {}
     lappend result [llvmtcl Execute $f 5]
     lappend result [llvmtcl Execute $f 55]
