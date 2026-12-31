@@ -69,7 +69,7 @@ namespace eval llvmtcl {
             }
         }
         try {
-            uplevel 1 $body
+            uplevel 1 $script
         } finally {
             DisposePassBuilderOptions $pbo
         }
