@@ -29,12 +29,16 @@ tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setu
     llvmtcl LinkInMCJIT
     llvmtcl InitializeNativeTarget
     set m [llvmtcl ModuleCreateWithName "tebc_if_then_else"]
+    fconfigure stdout -buffering line
 } -body {
     set f [llvmtcl Tcl2LLVM $m "test"]
+    puts --------$f--------
     llvmtcl VerifyModule $m
+    puts --------VERIFIED--------
     llvmtcl Optimize $m [list $f]
+    puts --------OPTIMIZED--------
     puts [llvm DumpModule $m]
-    flush stdout
+    puts --------DUMPED--------
     lmap val {5 55 555} {llvmtcl Execute $f $val}
 } -cleanup {
     llvmtcl DisposeModule $m
