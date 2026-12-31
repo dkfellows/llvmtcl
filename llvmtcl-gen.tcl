@@ -519,4 +519,10 @@ set targetdir [file normalize [if {[llength $argv] >= 1} {
     file join $srcdir generic generated
 }]]
 
+if {[info exist env(CI)]} {
+    puts "::group::Generate API Binding"
+}
 process-all $srcdir $targetdir [lindex {{} stderr} [info exist env(CI)]]
+if {[info exist env(CI)]} {
+    puts "::endgroup::"
+}
