@@ -31,8 +31,9 @@ tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setu
     set m [llvmtcl ModuleCreateWithName "tebc_if_then_else"]
     fconfigure stdout -buffering line
 } -body {
+    puts --------INIT--------
     set f [llvmtcl Tcl2LLVM $m "test"]
-    puts --------$f--------
+    puts --------COMPILE=>$f--------
     llvmtcl VerifyModule $m
     puts --------VERIFIED--------
     llvmtcl Optimize $m [list $f]
