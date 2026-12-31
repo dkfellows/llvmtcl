@@ -376,6 +376,7 @@ namespace eval llvmtcl {
         # Convert Tcl parse output
         set ops [_OpcodeHandlers new $bld $stack $int $ptr]
         foreach {pc instruction} $INSTS {
+            puts $pc:$instruction
             set opcode [lindex $instruction 0]
             if {[info exists block($pc)]} {
                 PositionBuilderAtEnd $bld $block($pc)
