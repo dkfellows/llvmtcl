@@ -12,7 +12,7 @@ tcltest::test tebc-expr {Convert Tcl to llvm, optimize and run it} -setup {
     set f [llvmtcl Tcl2LLVM $m "test"]
     llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
-    llvmtcl Execute $m $f 5
+    llvmtcl Execute $f 5
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {15}
@@ -34,9 +34,9 @@ tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setu
     llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
     set result {}
-    lappend result [llvmtcl Execute $m $f 5]
-    lappend result [llvmtcl Execute $m $f 55]
-    lappend result [llvmtcl Execute $m $f 555]
+    lappend result [llvmtcl Execute $f 5]
+    lappend result [llvmtcl Execute $f 55]
+    lappend result [llvmtcl Execute $f 555]
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {0 100 0}
@@ -57,9 +57,9 @@ tcltest::test tebc-for {Convert Tcl to llvm, optimize and run it} -setup {
     llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
     set result {}
-    lappend result [llvmtcl Execute $m $f 0]
-    lappend result [llvmtcl Execute $m $f 5]
-    lappend result [llvmtcl Execute $m $f 10]
+    lappend result [llvmtcl Execute $f 0]
+    lappend result [llvmtcl Execute $f 5]
+    lappend result [llvmtcl Execute $f 10]
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {1 24 362880}
@@ -80,8 +80,8 @@ tcltest::test tebc-call {Convert Tcl to llvm, optimize and run it} -setup {
     llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
     set result {}
-    lappend result [llvmtcl Execute $m $f 0 0]
-    lappend result [llvmtcl Execute $m $f 5 10]
+    lappend result [llvmtcl Execute $f 0 0]
+    lappend result [llvmtcl Execute $f 5 10]
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {46 61}
@@ -109,9 +109,9 @@ tcltest::test tebc-recursive {Convert Tcl to llvm, optimize and run it} -setup {
     llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f $fi $f10]
     set result {}
-    lappend result [llvmtcl Execute $m $f 5]
-    lappend result [llvmtcl Execute $m $fi 6]
-    lappend result [llvmtcl Execute $m $f10]
+    lappend result [llvmtcl Execute $f 5]
+    lappend result [llvmtcl Execute $fi 6]
+    lappend result [llvmtcl Execute $f10]
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {120 720 3628800}
@@ -151,7 +151,7 @@ tcltest::test tebc-filter {Convert Tcl to llvm, optimize and run it} -setup {
     llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
     set result {}
-    lappend result [llvmtcl Execute $m $f]
+    lappend result [llvmtcl Execute $f]
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {999}
