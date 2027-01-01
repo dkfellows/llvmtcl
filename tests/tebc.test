@@ -35,10 +35,13 @@ tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setu
 } -body {
     set f [llvmtcl Tcl2LLVM $m "test-ite"]
     llvmtcl VerifyModule $m
-    llvmtcl Optimize $m [list $f]
-    puts --------DUMPING:test-ite--------
+    puts --------PRE:DUMPING:test-ite--------
     puts [llvmtcl DumpModule $m]
-    puts --------DUMPED:test-ite--------
+    puts --------PRE:DUMPED:test-ite--------
+    llvmtcl Optimize $m [list $f]
+    puts --------POST:DUMPING:test-ite--------
+    puts [llvmtcl DumpModule $m]
+    puts --------POST:DUMPED:test-ite--------
     lmap val {5 55 555} {llvmtcl Execute $f $val}
 } -cleanup {
     llvmtcl DisposeModule $m
