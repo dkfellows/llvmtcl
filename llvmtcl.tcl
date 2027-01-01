@@ -355,6 +355,7 @@ namespace eval llvmtcl {
         dict update dasm \
             variables VARS instructions INSTS literals LITS auxiliary AUX {}
 
+        puts =========INIT:$procName=========
         # Create builder
         set bld [CreateBuilder]
         # Create function
@@ -371,6 +372,7 @@ namespace eval llvmtcl {
             return $funcar($m,$procName)
         }
         set func $funcar($m,$procName)
+        puts =========DECL:$func=========
         _make-blocks $INSTS $AUX $func
         array set terminated {}
         PositionBuilderAtEnd $bld $block(0)
@@ -381,8 +383,8 @@ namespace eval llvmtcl {
         _init-vars $bld $func $VARS $int
         # Convert Tcl parse output
         set ops [_OpcodeHandlers new $bld $stack $int $ptr]
-        puts =========PRE=========
-        foreach {pc instruction} $INSTS {
+        puts =========PRE:[dict size $INSTS]=========
+        dict for {pc instruction} $INSTS {
             set opcode [lindex $instruction 0]
             if {[info exists block($pc)]} {
                 PositionBuilderAtEnd $bld $block($pc)
@@ -456,13 +458,13 @@ namespace eval llvmtcl {
             }
         }
         $ops destroy
-        puts =========POST=========
+        puts =========POST:$procName=========
         # Set increment paths
         _close-blocks $bld [lindex $INSTS end-1]
         # Cleanup and return
         $stack destroy
         DisposeBuilder $bld
-        puts =========DONE=========
+        puts =========DONE:$procName=========
         return $func
     }
 
