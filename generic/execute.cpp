@@ -163,8 +163,9 @@ RunSimpleFunction(
     int objc,
     Tcl_Obj *const objv[])
 {
-    if (argc < 3 || argc > 8) {
-	Tcl_WrongNumArgs(interp, argv, 1, "EE Function ...");
+    if (objc < 3 || objc > 8) {
+    wrongArgs:
+	Tcl_WrongNumArgs(interp, objv, 1, "EE Function ...");
 	return TCL_ERROR;
     }
 
@@ -175,53 +176,53 @@ RunSimpleFunction(
     if (GetValueFromObj(interp, objv[2],
 	    "can only call a function", function) != TCL_OK)
 	return TCL_ERROR;
-    auto addr = engine->getFunctionAddress(function->getName().str());
+    auto name = function->getName();
+    auto addr = engine->getFunctionAddress(name.str());
     if (!addr) {
 	Tcl_SetObjResult(interp, Tcl_ObjPrintf(
-		"no address for %s", function->getName().str()));
+		"no address for %.*s", name.size(), name.data()));
 	return TCL_ERROR;
     }
 
-    int result = 0, a[5] = {0, 0, 0, 0, 0};
-    for (int i = 0; i + 3 < argc; i++)
+    int r = 0, a[5] = {0, 0, 0, 0, 0};
+    for (int i = 0; i + 3 < objc; i++)
 	if (Tcl_GetIntFromObj(interp, objv[i + 3], &a[i]) != TCL_OK)
 	    return TCL_ERROR;
-    switch (argc - 3) {
+    switch (objc - 3) {
     case 0: {
 	typedef int (*ft)(void);
-	result = reinterpret_cast<ft>(addr)();
+	r = reinterpret_cast<ft>(addr)();
 	break;
     }
     case 1: {
 	typedef int (*ft)(int);
-	result = reinterpret_cast<ft>(addr)(a[0]);
+	r = reinterpret_cast<ft>(addr)(a[0]);
 	break;
     }
     case 2: {
 	typedef int (*ft)(int, int);
-	result = reinterpret_cast<ft>(addr)(a[0], a[1]);
+	r = reinterpret_cast<ft>(addr)(a[0], a[1]);
 	break;
     }
     case 3: {
 	typedef int (*ft)(int, int, int);
-	result = reinterpret_cast<ft>(addr)(a[0], a[1], a[2]);
+	r = reinterpret_cast<ft>(addr)(a[0], a[1], a[2]);
 	break;
     }
     case 4: {
 	typedef int (*ft)(int, int, int, int);
-	result = reinterpret_cast<ft>(addr)(a[0], a[1], a[2], a[3]);
+	r = reinterpret_cast<ft>(addr)(a[0], a[1], a[2], a[3]);
 	break;
     }
     case 5: {
 	typedef int (*ft)(int, int, int, int, int);
-	result = reinterpret_cast<ft>(addr)(a[0], a[1], a[2], a[3], a[4]);
+	r = reinterpret_cast<ft>(addr)(a[0], a[1], a[2], a[3], a[4]);
 	break;
     }
     default:
-	Tcl_WrongNumArgs(interp, argv, 1, "EE Function ...");
-	return TCL_ERROR;
+	goto wrongArgs;
     }
-    Tcl_SetObjResult(interp, Tcl_NewIntObj(result));
+    Tcl_SetObjResult(interp, Tcl_NewIntObj(r));
     return TCL_OK;
 }
 
