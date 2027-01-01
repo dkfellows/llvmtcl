@@ -33,15 +33,12 @@ tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setu
     llvmtcl InitializeNativeTarget
     set m [llvmtcl ModuleCreateWithName "tebc_if_then_else"]
 } -body {
-    puts --------INIT--------
     set f [llvmtcl Tcl2LLVM $m "test-ite"]
-    puts --------COMPILE=>$f--------
     llvmtcl VerifyModule $m
-    puts --------VERIFIED--------
     llvmtcl Optimize $m [list $f]
-    puts --------OPTIMIZED--------
-    puts [llvm DumpModule $m]
-    puts --------DUMPED--------
+    puts --------DUMPING:test-ite--------
+    puts [llvmtcl DumpModule $m]
+    puts --------DUMPED:test-ite--------
     lmap val {5 55 555} {llvmtcl Execute $f $val}
 } -cleanup {
     llvmtcl DisposeModule $m
@@ -62,10 +59,7 @@ tcltest::test tebc-for {Convert Tcl to llvm, optimize and run it} -setup {
     set f [llvmtcl Tcl2LLVM $m "test-for"]
     llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
-    set result {}
-    lappend result [llvmtcl Execute $f 0]
-    lappend result [llvmtcl Execute $f 5]
-    lappend result [llvmtcl Execute $f 10]
+    lmap val {0 5 10} {llvmtcl Execute $f $val}
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {1 24 362880}
@@ -85,9 +79,7 @@ tcltest::test tebc-call {Convert Tcl to llvm, optimize and run it} -setup {
     set f [llvmtcl Tcl2LLVM $m "caller"]
     llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
-    set result {}
-    lappend result [llvmtcl Execute $f 0 0]
-    lappend result [llvmtcl Execute $f 5 10]
+    lmap {val1 val2} {0 0 5 10} {llvmtcl Execute $f $val1 $val2}
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {46 61}
