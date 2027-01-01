@@ -128,14 +128,25 @@ namespace eval llvmtcl {
         return $EE
     }
 
+    variable last_run {}
+
     proc Execute {f args} {
         # Execute a function.
         variable TARGET_TRIPLE
-        set m [GetGlobalParent $f]
-        SetTarget $m $TARGET_TRIPLE
-        RunSimpleFunction [ExecutionEngine $m] $f {*}$args
-        # set largs [lmap arg $args {CreateGenericValueOfInt [Int32Type] $arg 0}]
-        # return [GenericValueToInt [RunFunction $EE $f $largs] 0]
+        variable last_run
+        if {[lindex $last_run 0] eq $f} {
+            lassign $last_run -> ee
+            RunSimpleFunction $ee $f {*}$args
+        } else {
+            set m [GetGlobalParent $f]
+            SetTarget $m $TARGET_TRIPLE
+            set ee [ExecutionEngine $m]
+            try {
+                RunSimpleFunction $ee $f {*}$args
+            } finally {
+                set last_run [list $f $ee]
+            }
+        }
     }
 
     oo::class create _Stack {
