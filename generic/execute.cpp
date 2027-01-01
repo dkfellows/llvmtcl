@@ -149,6 +149,83 @@ CallInitialisePackageFunction(
 }
 
 /*
+ * ------------------------------------------------------------------------
+ *
+ * RunSimpleFunction --
+ *	Runs a SIMPLE function (0 to 5 integer arguments, integer result).
+ *
+ * ------------------------------------------------------------------------
+ */
+int
+RunSimpleFunction(
+    ClientData clientData,
+    Tcl_Interp *interp,
+    int objc,
+    Tcl_Obj *const objv[])
+{
+    if (argc < 3 || argc > 8) {
+	Tcl_WrongNumArgs(interp, argv, 1, "EE Function ...");
+	return TCL_ERROR;
+    }
+
+    llvm::ExecutionEngine *engine;
+    if (GetEngineFromObj(interp, objv[1], engine) != TCL_OK)
+	return TCL_ERROR;
+    llvm::Function *function;
+    if (GetValueFromObj(interp, objv[2],
+	    "can only call a function", function) != TCL_OK)
+	return TCL_ERROR;
+    auto addr = engine->getFunctionAddress(function->getName().str());
+    if (!addr) {
+	Tcl_SetObjResult(interp, Tcl_ObjPrintf(
+		"no address for %s", function->getName().str()));
+	return TCL_ERROR;
+    }
+
+    int result = 0, a[5] = {0, 0, 0, 0, 0};
+    for (int i = 0; i + 3 < argc; i++)
+	if (Tcl_GetIntFromObj(interp, objv[i + 3], &a[i]) != TCL_OK)
+	    return TCL_ERROR;
+    switch (argc - 3) {
+    case 0: {
+	typedef int (*ft)(void);
+	result = reinterpret_cast<ft>(addr)();
+	break;
+    }
+    case 1: {
+	typedef int (*ft)(int);
+	result = reinterpret_cast<ft>(addr)(a[0]);
+	break;
+    }
+    case 2: {
+	typedef int (*ft)(int, int);
+	result = reinterpret_cast<ft>(addr)(a[0], a[1]);
+	break;
+    }
+    case 3: {
+	typedef int (*ft)(int, int, int);
+	result = reinterpret_cast<ft>(addr)(a[0], a[1], a[2]);
+	break;
+    }
+    case 4: {
+	typedef int (*ft)(int, int, int, int);
+	result = reinterpret_cast<ft>(addr)(a[0], a[1], a[2], a[3]);
+	break;
+    }
+    case 5: {
+	typedef int (*ft)(int, int, int, int, int);
+	result = reinterpret_cast<ft>(addr)(a[0], a[1], a[2], a[3], a[4]);
+	break;
+    }
+    default:
+	Tcl_WrongNumArgs(interp, argv, 1, "EE Function ...");
+	return TCL_ERROR;
+    }
+    Tcl_SetObjResult(interp, Tcl_NewIntObj(result));
+    return TCL_OK;
+}
+
+/*
  * Local Variables:
  * mode: c++
  * c-basic-offset: 4

@@ -98,6 +98,7 @@ DECL_CMD(CreateGenericValueOfTclInterp);
 DECL_CMD(CreateGenericValueOfTclObj);
 DECL_CMD(GenericValueToTclObj);
 DECL_CMD(CallInitialisePackageFunction);
+DECL_CMD(RunSimpleFunction);
 
 template<typename T>//T subclass of llvm::MDNode
 MODULE_SCOPE int	GetMetadataFromObj(Tcl_Interp *interp,

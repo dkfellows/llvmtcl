@@ -17,6 +17,9 @@ tcltest::test tebc-expr {Convert Tcl to llvm, optimize and run it} -setup {
     llvmtcl DisposeModule $m
 } -result {15}
 
+fconfigure stdout -buffering line
+flush stdout
+
 tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setup {
     proc test {a} {
 	if {$a <= 66 && $a > 50} {
@@ -29,7 +32,6 @@ tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setu
     llvmtcl LinkInMCJIT
     llvmtcl InitializeNativeTarget
     set m [llvmtcl ModuleCreateWithName "tebc_if_then_else"]
-    fconfigure stdout -buffering line
 } -body {
     puts --------INIT--------
     set f [llvmtcl Tcl2LLVM $m "test"]

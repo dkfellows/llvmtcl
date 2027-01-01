@@ -119,17 +119,23 @@ namespace eval llvmtcl {
         OptimizeModule $m 3 {*}$args
     }
 
+    proc ExecutionEngine {m} {
+        # Create an execution engine for a module.
+        lassign [CreateExecutionEngineForModule $m] rt EE msg
+        if {$rt} {
+            return -code error $msg
+        }
+        return $EE
+    }
+
     proc Execute {f args} {
         # Execute a function.
         variable TARGET_TRIPLE
         set m [GetGlobalParent $f]
         SetTarget $m $TARGET_TRIPLE
-        lassign [CreateExecutionEngineForModule $m] rt EE msg
-        if {$rt} {
-            return -code error $msg
-        }
-        set largs [lmap arg $args {CreateGenericValueOfInt [Int32Type] $arg 0}]
-        return [GenericValueToInt [RunFunction $EE $f $largs] 0]
+        RunSimpleFunction [ExecutionEngine $m] $f {*}$args
+        # set largs [lmap arg $args {CreateGenericValueOfInt [Int32Type] $arg 0}]
+        # return [GenericValueToInt [RunFunction $EE $f $largs] 0]
     }
 
     oo::class create _Stack {

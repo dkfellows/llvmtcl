@@ -945,6 +945,7 @@ DLLEXPORT int Llvmtcl_Init(Tcl_Interp *interp)
     LLVMObjCmd("llvmtcl::GetBasicBlocks", GetBasicBlocks);
     LLVMObjCmd("llvmtcl::CallInitialisePackageFunction",
 	    CallInitialisePackageFunction);
+    LLVMObjCmd("llvmtcl::RunSimpleFunction", RunSimpleFunction);
     LLVMObjCmd("llvmtcl::GetIntrinsicDefinition", GetIntrinsicDefinition);
     LLVMObjCmd("llvmtcl::GetIntrinsicID", GetIntrinsicID);
     LLVMObjCmd("llvmtcl::NamedStructType", NamedStructType);
