@@ -165,7 +165,7 @@ RunSimpleFunction(
 {
     if (objc < 3 || objc > 8) {
     wrongArgs:
-	Tcl_WrongNumArgs(interp, objv, 1, "EE Function ...");
+	Tcl_WrongNumArgs(interp, 1, objv, "EE Function ...");
 	return TCL_ERROR;
     }
 
@@ -180,7 +180,7 @@ RunSimpleFunction(
     auto addr = engine->getFunctionAddress(name.str());
     if (!addr) {
 	Tcl_SetObjResult(interp, Tcl_ObjPrintf(
-		"no address for %.*s", name.size(), name.data()));
+		"no address for %.*s", (int)name.size(), name.data()));
 	return TCL_ERROR;
     }
 

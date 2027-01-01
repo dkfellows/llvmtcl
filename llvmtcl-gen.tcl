@@ -520,9 +520,10 @@ set targetdir [file normalize [if {[llength $argv] >= 1} {
 }]]
 
 if {[info exist env(CI)]} {
-    puts "::group::Generate API Binding"
+    puts stderr "::group::Generate API Binding"
 }
 process-all $srcdir $targetdir [lindex {{} stderr} [info exist env(CI)]]
 if {[info exist env(CI)]} {
-    puts "::endgroup::"
+    puts stderr "::endgroup::"
+    flush stderr
 }
