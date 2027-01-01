@@ -2,14 +2,14 @@ package require tcltest
 package require llvmtcl
 
 tcltest::test tebc-expr {Convert Tcl to llvm, optimize and run it} -setup {
-    proc test {a} {
+    proc test-expr {a} {
 	return [expr {4+$a+6}]
     }
 #    llvmtcl LinkInMCJIT
     llvmtcl InitializeNativeTarget
     set m [llvmtcl ModuleCreateWithName "tebc_expr"]
 } -body {
-    set f [llvmtcl Tcl2LLVM $m "test"]
+    set f [llvmtcl Tcl2LLVM $m "test-expr"]
     llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
     llvmtcl Execute $f 5
@@ -21,7 +21,7 @@ fconfigure stdout -buffering line
 flush stdout
 
 tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setup {
-    proc test {a} {
+    proc test-ite {a} {
 	if {$a <= 66 && $a > 50} {
 	    set rt 100
 	} else {
@@ -34,7 +34,7 @@ tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setu
     set m [llvmtcl ModuleCreateWithName "tebc_if_then_else"]
 } -body {
     puts --------INIT--------
-    set f [llvmtcl Tcl2LLVM $m "test"]
+    set f [llvmtcl Tcl2LLVM $m "test-ite"]
     puts --------COMPILE=>$f--------
     llvmtcl VerifyModule $m
     puts --------VERIFIED--------
@@ -48,7 +48,7 @@ tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setu
 } -result {0 100 0}
 
 tcltest::test tebc-for {Convert Tcl to llvm, optimize and run it} -setup {
-    proc test {a} {
+    proc test-for {a} {
 	set rt 1
 	for {set i 1} {$i < $a} {incr i} {
 	    set rt [expr {$rt*$i}]
@@ -59,7 +59,7 @@ tcltest::test tebc-for {Convert Tcl to llvm, optimize and run it} -setup {
     llvmtcl InitializeNativeTarget
     set m [llvmtcl ModuleCreateWithName "tebc_for"]
 } -body {
-    set f [llvmtcl Tcl2LLVM $m "test"]
+    set f [llvmtcl Tcl2LLVM $m "test-for"]
     llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
     set result {}
