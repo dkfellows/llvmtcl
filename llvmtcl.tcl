@@ -247,7 +247,7 @@ namespace eval llvmtcl {
         method load {instruction} {
             upvar 1 vars v
             set idx [string trimleft [lindex $instruction 1] %]
-            $stack push [BuildLoad $bld $ptr $v($idx) ""]
+            $stack push [BuildLoad $bld $int $v($idx) ""]
         }
         method store {instruction} {
             upvar 1 vars v
