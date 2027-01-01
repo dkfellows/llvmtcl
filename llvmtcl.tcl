@@ -381,6 +381,7 @@ namespace eval llvmtcl {
         _init-vars $bld $func $VARS $int
         # Convert Tcl parse output
         set ops [_OpcodeHandlers new $bld $stack $int $ptr]
+        puts =========PRE=========
         foreach {pc instruction} $INSTS {
             set opcode [lindex $instruction 0]
             if {[info exists block($pc)]} {
@@ -455,11 +456,13 @@ namespace eval llvmtcl {
             }
         }
         $ops destroy
+        puts =========POST=========
         # Set increment paths
         _close-blocks $bld [lindex $INSTS end-1]
         # Cleanup and return
         $stack destroy
         DisposeBuilder $bld
+        puts =========DONE=========
         return $func
     }
 
