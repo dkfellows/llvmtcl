@@ -526,12 +526,12 @@ namespace eval llvmtcl {
             lassign $varinfo flags name
             if {"arg" in $flags} {
                 set arg_1 [GetParam $func $n]
-                set arg_2 [BuildAlloca $bld $int ""]
+                set arg_2 [BuildAlloca $bld $int arg:$name]
                 BuildStore $bld $arg_1 $arg_2
                 set vars($n) $arg_2
                 incr n
             } elseif {"scalar" in $flags} {
-                set arg_2 [BuildAlloca $bld $int ""]
+                set arg_2 [BuildAlloca $bld $int var:$name]
                 set vars($n) $arg_2
                 incr n
             } else {
