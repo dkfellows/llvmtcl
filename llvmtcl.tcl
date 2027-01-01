@@ -357,7 +357,6 @@ namespace eval llvmtcl {
 
         # Create builder
         set bld [CreateBuilder]
-        puts "BUILDER MADE"
         # Create function
         if {![info exists funcar($m,$procName)]} {
             set argl [lmap varinfo $VARS {
@@ -368,22 +367,18 @@ namespace eval llvmtcl {
             set func [AddFunction $m $procName $ft]
             set funcar($m,$procName) $func
         }
-        puts "DECLARATION MADE: $procName=>$func"
         if {$functionDeclarationOnly} {
             return $funcar($m,$procName)
         }
         set func $funcar($m,$procName)
         _make-blocks $INSTS $AUX $func
-        puts "BASIC BLOCKS MADE: [array size block]"
         array set terminated {}
         PositionBuilderAtEnd $bld $block(0)
         set curr_block $block(0)
         # Create stack and stack pointer
         set stack [_Stack new $bld]
-        puts "STACK MADE"
         # Load arguments into llvm, allocate space for slots
         _init-vars $bld $func $VARS $int
-        puts "VARIABLES PREPPED"
         # Convert Tcl parse output
         set ops [_OpcodeHandlers new $bld $stack $int $ptr]
         foreach {pc instruction} $INSTS {
