@@ -27,4 +27,4 @@ jobs:
       - name: Build
         run: make
       - name: Test
-        run: make test TESTFLAGS="-verbose pts"
+        run: make test TESTFLAGS="-verbose pets"
