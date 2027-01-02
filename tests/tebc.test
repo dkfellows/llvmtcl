@@ -2,24 +2,26 @@ package require tcltest
 package require llvmtcl
 
 tcltest::test tebc-expr {Convert Tcl to llvm, optimize and run it} -setup {
-    proc test {a} {
+    proc test-expr {a} {
 	return [expr {4+$a+6}]
     }
 #    llvmtcl LinkInMCJIT
     llvmtcl InitializeNativeTarget
     set m [llvmtcl ModuleCreateWithName "tebc_expr"]
 } -body {
-    set f [llvmtcl Tcl2LLVM $m "test"]
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} { error $msg }
+    set f [llvmtcl Tcl2LLVM $m "test-expr"]
+    llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
-    llvmtcl Execute $m $f 5
+    llvmtcl Execute $f 5
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {15}
 
+fconfigure stdout -buffering line
+flush stdout
+
 tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setup {
-    proc test {a} {
+    proc test-ite {a} {
 	if {$a <= 66 && $a > 50} {
 	    set rt 100
 	} else {
@@ -31,20 +33,16 @@ tcltest::test tebc-if-then-else {Convert Tcl to llvm, optimize and run it} -setu
     llvmtcl InitializeNativeTarget
     set m [llvmtcl ModuleCreateWithName "tebc_if_then_else"]
 } -body {
-    set f [llvmtcl Tcl2LLVM $m "test"]
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} { error $msg }
+    set f [llvmtcl Tcl2LLVM $m "test-ite"]
+    llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
-    set result {}
-    lappend result [llvmtcl Execute $m $f 5]
-    lappend result [llvmtcl Execute $m $f 55]
-    lappend result [llvmtcl Execute $m $f 555]
+    lmap val {5 55 555} {llvmtcl Execute $f $val}
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {0 100 0}
 
 tcltest::test tebc-for {Convert Tcl to llvm, optimize and run it} -setup {
-    proc test {a} {
+    proc test-for {a} {
 	set rt 1
 	for {set i 1} {$i < $a} {incr i} {
 	    set rt [expr {$rt*$i}]
@@ -55,14 +53,10 @@ tcltest::test tebc-for {Convert Tcl to llvm, optimize and run it} -setup {
     llvmtcl InitializeNativeTarget
     set m [llvmtcl ModuleCreateWithName "tebc_for"]
 } -body {
-    set f [llvmtcl Tcl2LLVM $m "test"]
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} { error $msg }
+    set f [llvmtcl Tcl2LLVM $m "test-for"]
+    llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
-    set result {}
-    lappend result [llvmtcl Execute $m $f 0]
-    lappend result [llvmtcl Execute $m $f 5]
-    lappend result [llvmtcl Execute $m $f 10]
+    lmap val {0 5 10} {llvmtcl Execute $f $val}
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {1 24 362880}
@@ -80,12 +74,9 @@ tcltest::test tebc-call {Convert Tcl to llvm, optimize and run it} -setup {
 } -body {
     llvmtcl Tcl2LLVM $m "callee"
     set f [llvmtcl Tcl2LLVM $m "caller"]
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} { error $msg }
+    llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
-    set result {}
-    lappend result [llvmtcl Execute $m $f 0 0]
-    lappend result [llvmtcl Execute $m $f 5 10]
+    lmap {val1 val2} {0 0 5 10} {llvmtcl Execute $f $val1 $val2}
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {46 61}
@@ -110,13 +101,12 @@ tcltest::test tebc-recursive {Convert Tcl to llvm, optimize and run it} -setup {
     set f [llvmtcl Tcl2LLVM $m "fact"]
     set fi [llvmtcl Tcl2LLVM $m "facti"]
     set f10 [llvmtcl Tcl2LLVM $m "fact10"]
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} { error $msg }
+    llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f $fi $f10]
     set result {}
-    lappend result [llvmtcl Execute $m $f 5]
-    lappend result [llvmtcl Execute $m $fi 6]
-    lappend result [llvmtcl Execute $m $f10]
+    lappend result [llvmtcl Execute $f 5]
+    lappend result [llvmtcl Execute $fi 6]
+    lappend result [llvmtcl Execute $f10]
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {120 720 3628800}
@@ -153,11 +143,10 @@ tcltest::test tebc-filter {Convert Tcl to llvm, optimize and run it} -setup {
     llvmtcl Tcl2LLVM $m "low_pass" 1
     set f [llvmtcl Tcl2LLVM $m "filter"]
     llvmtcl Tcl2LLVM $m "low_pass"
-    lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-    if {$rt} { error $msg }
+    llvmtcl VerifyModule $m
     llvmtcl Optimize $m [list $f]
     set result {}
-    lappend result [llvmtcl Execute $m $f]
+    lappend result [llvmtcl Execute $f]
 } -cleanup {
     llvmtcl DisposeModule $m
 } -result {999}

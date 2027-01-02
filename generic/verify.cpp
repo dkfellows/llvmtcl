@@ -37,8 +37,8 @@ int VerifyFunction(
      * Parse arguments (ignored argument supports old API)
      */
 
-    if (objc < 2 || objc > 3) {
-	Tcl_WrongNumArgs(interp, 1, objv, "Fn ?ignored?");
+    if (objc != 2) {
+	Tcl_WrongNumArgs(interp, 1, objv, "Fn");
 	return TCL_ERROR;
     }
     llvm::Function *fun;
@@ -50,7 +50,7 @@ int VerifyFunction(
      * Perform verification
      */
 
-    std::string Messages;
+    std::string Messages {};
     llvm::raw_string_ostream MsgsOS(Messages);
     if (llvm::verifyFunction(*fun, &MsgsOS)) {
 	MsgsOS.flush();
@@ -89,9 +89,9 @@ int VerifyModule(
      * Parse arguments
      */
 
-    if (objc < 2 || objc > 4) {
+    if (objc < 2 || objc > 3) {
 	Tcl_WrongNumArgs(interp, 1, objv,
-		"Module ?ignored? ?debugInfoFailuresNonfatal?");
+		"Module ?debugInfoFailuresNonfatal?");
 	return TCL_ERROR;
     }
     llvm::Module *mod;
@@ -100,32 +100,26 @@ int VerifyModule(
     int dbnonfatal = 0;		/* Whether to report Debug Info failures as
 				 * non-fatal problems; by default, they fail
 				 * the verification entirely. */
-    if ((objc > 3)
-	    && Tcl_GetBooleanFromObj(interp, objv[3], &dbnonfatal) != TCL_OK)
+    if ((objc > 2)
+	    && Tcl_GetBooleanFromObj(interp, objv[2], &dbnonfatal) != TCL_OK)
 	return TCL_ERROR;
 
     /*
-     * Perform verification
+     * Perform verification and convert result on error.
      */
 
-    std::string Messages;
+    std::string Messages {};
     llvm::raw_string_ostream MsgsOS(Messages);
     bool DebugInfoBroken = false, *debugInfo = nullptr;
     if (dbnonfatal)
 	debugInfo = &DebugInfoBroken;
-    bool failedVerification = llvm::verifyModule(*mod, &MsgsOS, debugInfo);
-    MsgsOS.flush();
-
-    /*
-     * Convert result; weird API for backward compatibility reasons.
-     */
-
-    TrimRight(Messages);
-    std::vector<tcl::value> result {
-	NewObj(failedVerification),
-	NewObj(Messages)
-    };
-    Tcl_SetObjResult(interp, NewObj(result));
+    // Returns false when module verified.
+    if (llvm::verifyModule(*mod, &MsgsOS, debugInfo)) {
+	MsgsOS.flush();
+	TrimRight(Messages);
+	Tcl_SetObjResult(interp, NewObj(Messages));
+	return TCL_ERROR;
+    }
     return TCL_OK;
 }
 

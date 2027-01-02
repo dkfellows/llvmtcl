@@ -98,6 +98,7 @@ DECL_CMD(CreateGenericValueOfTclInterp);
 DECL_CMD(CreateGenericValueOfTclObj);
 DECL_CMD(GenericValueToTclObj);
 DECL_CMD(CallInitialisePackageFunction);
+DECL_CMD(RunSimpleFunction);
 
 template<typename T>//T subclass of llvm::MDNode
 MODULE_SCOPE int	GetMetadataFromObj(Tcl_Interp *interp,
@@ -143,6 +144,15 @@ static inline tcl::value
 NewObj(const std::string &str)
 {
     return Tcl_NewStringObj(str.c_str(), str.length());
+}
+
+static inline tcl::value
+NewObj(const char *str)
+{
+#ifndef TCL_AUTO_LENGTH
+#define TCL_AUTO_LENGTH (-1)
+#endif
+    return Tcl_NewStringObj(str, TCL_AUTO_LENGTH);
 }
 
 static inline tcl::value

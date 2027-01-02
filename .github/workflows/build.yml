@@ -19,11 +19,25 @@ jobs:
         timeout-minutes: 5
       - name: Configure
         run: |
+          gcc --version || true
           ./configure --with-tcl=$PATH_TO_TCL --with-llvm-config=$PATH_TO_LLVM
         env:
-          PATH_TO_TCL: /usr/lib/tcl${{ env.USE_TCL_VERSION }}/tclConfig.sh
+          PATH_TO_TCL: /usr/lib/tcl${{ env.USE_TCL_VERSION }}
           PATH_TO_LLVM: /usr/lib/llvm-${{ env.USE_LLVM_VERSION }}/bin/llvm-config
       - name: Build
         run: make
       - name: Test
-        run: make test
+        env:
+          blockmarker: "```"
+        run: |
+          echo "$blockmarker" >> $GITHUB_STEP_SUMMARY
+          trap 'echo "$blockmarker" >> $GITHUB_STEP_SUMMARY' EXIT
+          make test 2>&1 | tee -a $GITHUB_STEP_SUMMARY
+      - name: Package the distribution files
+        uses: actions/upload-artifact@v7
+        with:
+          name: Linux package files
+          path: |
+            pkgIndex.tcl
+            llvmtcl.tcl
+            libllvmtcl*.so

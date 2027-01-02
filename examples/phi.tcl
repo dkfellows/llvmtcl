@@ -27,7 +27,7 @@ set exit [llvmtcl AppendBasicBlock $test exit]
 
 # Test input value
 llvmtcl PositionBuilderAtEnd $bld $entry
-set cc [llvmtcl BuildICmp $bld LLVMIntSLT $arg $zero "cc"]
+set cc [llvmtcl BuildICmp $bld IntSLT $arg $zero "cc"]
 
 # Branch
 llvmtcl BuildCondBr $bld $cc $then $else
@@ -68,10 +68,7 @@ puts $f [llvmtcl DumpModule $m]
 close $f
 
 # Verify the module
-lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-if {$rt} {
-    error $msg
-}
+llvmtcl VerifyModule $m
 
 # Run the test function
 llvmtcl SetTarget $m X86
@@ -87,8 +84,8 @@ foreach v {10 -10} {
 # Optimize functions and module
 set td [llvmtcl CreateTargetData ""]
 llvmtcl SetDataLayout $m [llvmtcl CopyStringRepOfTargetData $td]
-llvmtcl OptimizeFunction $m $test 3 $td
-llvmtcl OptimizeModule $m 3 $td
+llvmtcl OptimizeFunction $test 3
+llvmtcl OptimizeModule $m 3
 
 # Write llvmtcl bit code to file
 llvmtcl WriteBitcodeToFile $m test-optimized.bc

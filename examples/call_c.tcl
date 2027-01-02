@@ -34,13 +34,10 @@ llvmtcl BuildRet $bld $rt3
 
 # Verify the function
 puts [llvmtcl DumpModule $m]
-lassign [llvmtcl VerifyModule $m LLVMReturnStatusAction] rt msg
-if {$rt} {
-    error $msg
-}
+llvmtcl VerifyModule $m
 
-llvmtcl OptimizeFunction $m $wtest 3 $td
-llvmtcl OptimizeModule $m 3 $td
+llvmtcl OptimizeFunction $wtest 3
+llvmtcl OptimizeModule $m 3
 puts [llvmtcl DumpModule $m]
 
 # Execute

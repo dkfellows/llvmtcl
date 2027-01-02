@@ -138,7 +138,7 @@ CallInitialisePackageFunction(
 	    "can only initialise using a function", function) != TCL_OK)
 	return TCL_ERROR;
 
-    auto address = engine->getFunctionAddress(function->getName());
+    auto address = engine->getFunctionAddress(function->getName().str());
     auto initFunction = reinterpret_cast<initFunction_t>(address);
     if (initFunction == nullptr) {
 	SetStringResult(interp, "no address for initialiser");
@@ -146,6 +146,84 @@ CallInitialisePackageFunction(
     }
 
     return initFunction(interp);
+}
+
+/*
+ * ------------------------------------------------------------------------
+ *
+ * RunSimpleFunction --
+ *	Runs a SIMPLE function (0 to 5 integer arguments, integer result).
+ *
+ * ------------------------------------------------------------------------
+ */
+int
+RunSimpleFunction(
+    ClientData clientData,
+    Tcl_Interp *interp,
+    int objc,
+    Tcl_Obj *const objv[])
+{
+    if (objc < 3 || objc > 8) {
+    wrongArgs:
+	Tcl_WrongNumArgs(interp, 1, objv, "EE Function ...");
+	return TCL_ERROR;
+    }
+
+    llvm::ExecutionEngine *engine;
+    if (GetEngineFromObj(interp, objv[1], engine) != TCL_OK)
+	return TCL_ERROR;
+    llvm::Function *function;
+    if (GetValueFromObj(interp, objv[2],
+	    "can only call a function", function) != TCL_OK)
+	return TCL_ERROR;
+    auto name = function->getName();
+    auto addr = engine->getFunctionAddress(name.str());
+    if (!addr) {
+	Tcl_SetObjResult(interp, Tcl_ObjPrintf(
+		"no address for %.*s", (int)name.size(), name.data()));
+	return TCL_ERROR;
+    }
+
+    int r = 0, a[5] = {0, 0, 0, 0, 0};
+    for (int i = 0; i + 3 < objc; i++)
+	if (Tcl_GetIntFromObj(interp, objv[i + 3], &a[i]) != TCL_OK)
+	    return TCL_ERROR;
+    switch (objc - 3) {
+    case 0: {
+	typedef int (*ft)(void);
+	r = reinterpret_cast<ft>(addr)();
+	break;
+    }
+    case 1: {
+	typedef int (*ft)(int);
+	r = reinterpret_cast<ft>(addr)(a[0]);
+	break;
+    }
+    case 2: {
+	typedef int (*ft)(int, int);
+	r = reinterpret_cast<ft>(addr)(a[0], a[1]);
+	break;
+    }
+    case 3: {
+	typedef int (*ft)(int, int, int);
+	r = reinterpret_cast<ft>(addr)(a[0], a[1], a[2]);
+	break;
+    }
+    case 4: {
+	typedef int (*ft)(int, int, int, int);
+	r = reinterpret_cast<ft>(addr)(a[0], a[1], a[2], a[3]);
+	break;
+    }
+    case 5: {
+	typedef int (*ft)(int, int, int, int, int);
+	r = reinterpret_cast<ft>(addr)(a[0], a[1], a[2], a[3], a[4]);
+	break;
+    }
+    default:
+	goto wrongArgs;
+    }
+    Tcl_SetObjResult(interp, Tcl_NewIntObj(r));
+    return TCL_OK;
 }
 
 /*

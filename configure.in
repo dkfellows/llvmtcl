@@ -19,7 +19,7 @@ dnl	to configure the system for the local environment.
 # so you can encode the package version directly into the source files.
 #-----------------------------------------------------------------------
 
-AC_INIT([llvmtcl], [3.9.2])
+AC_INIT([llvmtcl], [4.0a1])
 
 #--------------------------------------------------------------------
 # Call TEA_INIT as the first TEA_ macro to set up initial vars.
@@ -38,24 +38,22 @@ AC_CONFIG_AUX_DIR(tclconfig)
 
 AC_ARG_WITH(llvm-config,
     AS_HELP_STRING([--with-llvm-config=FILE],
-	[exact name of LLVM configuration description program; will be
-	    searched for on the PATH if not already fully qualified
-	    (llvm-config)]),
+        [exact name of LLVM configuration description program; will be searched for on the PATH if not already fully qualified (llvm-config)]),
     [LLVMCONFIG=$withval],
     [LLVMCONFIG=llvm-config])
 AC_PATH_PROG(LLVMCONFIG,[$LLVMCONFIG],[$LLVMCONFIG],[no])
 AS_IF([test "x$LLVMCONFIG" = "xno"], [
-	AC_MSG_ERROR(llvm-config not usable)])
+    AC_MSG_ERROR(llvm-config not usable)])
 AC_MSG_CHECKING([for llvm-config usability])
 AS_IF([llvm_version=`$LLVMCONFIG --version`], [
-	case $llvm_version in
-		[[123]].*)
-			AC_MSG_ERROR(LLVM $llvm_version unsupported; please use at least 4.0) ;;
-		*)
-			llvmshared=`$LLVMCONFIG --shared-mode`
-			AC_MSG_RESULT([seems fine (version: ]$llvm_version[, mode: ]$llvmshared[)]) ;;
-	esac], [
-	AC_MSG_ERROR(llvm-config not usable)])
+    case $llvm_version in
+        [[123]].*)
+            AC_MSG_ERROR(LLVM $llvm_version unsupported; please use at least 4.0) ;;
+        *)
+            llvmshared=`$LLVMCONFIG --shared-mode`
+            AC_MSG_RESULT([seems fine (version: ]$llvm_version[, mode: ]$llvmshared[)]) ;;
+    esac], [
+    AC_MSG_ERROR(llvm-config not usable)])
 AC_SUBST(LLVMCONFIG)
 llvmbindir=`$LLVMCONFIG --bindir`
 AC_DEFINE_UNQUOTED([LLVMBINDIR], ["$llvmbindir"])

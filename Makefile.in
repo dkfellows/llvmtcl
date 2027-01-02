@@ -195,7 +195,7 @@ all: binaries libraries doc
 generate-api: ${APIFILES}
 ${APIFILES}: llvmtcl-gen.inp llvmtcl-gen.tcl
 	@echo Generate API: llvmtcl-gen.tcl '->' ${APIFILES}
-	@$(TCLSH) ${srcdir}/llvmtcl-gen.tcl
+	$(TCLSH) ${srcdir}/llvmtcl-gen.tcl
 
 #========================================================================
 # The binaries target builds executable programs, Windows .dll's, unix
@@ -266,13 +266,13 @@ $(PKG_LIB_FILE): $(PKG_OBJECTS)
 	-@rm -f $(PKG_LIB_FILE)
 	@echo Linking: $(PKG_OBJECTS) '->' $(PKG_LIB_FILE)
 	@echo Using LLVM components: ${LLVMCOMPONENTS}
-	@${MAKE_LIB}
+	${MAKE_LIB}
 	@$(RANLIB) $(PKG_LIB_FILE)
 
 $(PKG_STUB_LIB_FILE): $(PKG_STUB_OBJECTS)
 	-@rm -f $(PKG_STUB_LIB_FILE)
 	@echo Linking $(PKG_STUB_OBJECTS) '->' $(PKG_STUB_LIB_FILE)
-	@${MAKE_STUB_LIB}
+	${MAKE_STUB_LIB}
 	@$(RANLIB_STUB) $(PKG_STUB_LIB_FILE)
 
 #========================================================================
@@ -294,7 +294,7 @@ VPATH = $(srcdir):$(srcdir)/generic:$(srcdir)/unix:$(srcdir)/win
 
 .cpp.@OBJEXT@:
 	@echo Compiling: $< '->' $@
-	@$(COMPILE) -c `@CYGPATH@ $<` -o $@
+	$(COMPILE) -c `@CYGPATH@ $<` -o $@
 
 #========================================================================
 # Distribution creation
