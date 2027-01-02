@@ -25,7 +25,7 @@ jobs:
           PATH_TO_TCL: /usr/lib/tcl${{ env.USE_TCL_VERSION }}
           PATH_TO_LLVM: /usr/lib/llvm-${{ env.USE_LLVM_VERSION }}/bin/llvm-config
       - name: Build
-        run: make
+        run: make -j 2
       - name: Test
         env:
           blockmarker: "```"
@@ -33,3 +33,5 @@ jobs:
           echo "$blockmarker" >> $GITHUB_STEP_SUMMARY
           trap 'echo "$blockmarker" >> $GITHUB_STEP_SUMMARY' EXIT
           make test 2>&1 | tee $GITHUB_STEP_SUMMARY
+      - name: List all files
+        run: ls -AlRF
