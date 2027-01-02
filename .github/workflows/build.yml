@@ -32,4 +32,4 @@ jobs:
         run: |
           echo "$blockmarker" >> $GITHUB_STEP_SUMMARY
           trap 'echo "$blockmarker" >> $GITHUB_STEP_SUMMARY' EXIT
-          make test >> $GITHUB_STEP_SUMMARY 2>&1
+          make test 2>&1 | tee $GITHUB_STEP_SUMMARY
