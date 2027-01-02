@@ -27,4 +27,9 @@ jobs:
       - name: Build
         run: make
       - name: Test
-        run: make test TESTFLAGS="-verbose pets"
+        env:
+          blockmarker: "```"
+        run: |
+          echo "$blockmarker" >> $GITHUB_STEP_SUMMARY
+          trap 'echo "$blockmarker" >> $GITHUB_STEP_SUMMARY' EXIT
+          make test >> $GITHUB_STEP_SUMMARY 2>&1

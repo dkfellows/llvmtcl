@@ -6,7 +6,7 @@
 #
 # Copyright (c) 1998-2000 by Scriptics Corporation.
 # All rights reserved.
-# 
+#
 # RCS: @(#) $Id: all.tcl,v 1.4 2004/07/04 22:04:20 patthoyts Exp $
 
 if {[lsearch [namespace children] ::tcltest] == -1} {
@@ -14,11 +14,16 @@ if {[lsearch [namespace children] ::tcltest] == -1} {
     namespace import ::tcltest::*
 }
 
+namespace eval ::all_tests {
+    variable CI [info exist ::env(CI)]
+}
 set ::tcltest::testSingleFile false
 set ::tcltest::testsDirectory [file dir [info script]]
 
 # We need to ensure that the testsDirectory is absolute
-if {[catch {::tcltest::normalizePath ::tcltest::testsDirectory}]} {
+try {
+    ::tcltest::normalizePath ::tcltest::testsDirectory
+} on error {} {
     # The version of tcltest we have here does not support
     # 'normalizePath', so we have to do this on our own.
 
@@ -62,5 +67,12 @@ foreach file [lsort [::tcltest::getMatchingFiles]] {
 # cleanup
 puts $chan "\nTests ended at [eval $timeCmd]"
 ::tcltest::cleanupTests 1
+apply {{} {
+    # If we're in CI and files failed, exit non-zero.
+    upvar 0 ::all_tests::CI CI ::tcltest::testFileFailures tff
+    if {$CI && [info exist tff] && [llength $tff]} {
+	exit 1
+    }
+}}
 return
 
