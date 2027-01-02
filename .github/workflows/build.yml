@@ -32,7 +32,7 @@ jobs:
         run: |
           echo "$blockmarker" >> $GITHUB_STEP_SUMMARY
           trap 'echo "$blockmarker" >> $GITHUB_STEP_SUMMARY' EXIT
-          make test 2>&1 | tee $GITHUB_STEP_SUMMARY
+          make test 2>&1 | tee -a $GITHUB_STEP_SUMMARY
       - name: Package the distribution files
         uses: actions/upload-artifact@v7
         with:
